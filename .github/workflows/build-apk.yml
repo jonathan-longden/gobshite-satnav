@@ -24,7 +24,14 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        # Maven Central sometimes rate-limits shared CI machines (HTTP 429), so retry.
+        run: |
+          for attempt in 1 2 3; do
+            gradle :app:assembleDebug --no-daemon && exit 0
+            echo "Build attempt $attempt failed; retrying in 60s"
+            sleep 60
+          done
+          exit 1
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk GobshiteSatNav-build-${{ github.run_number }}.apk
