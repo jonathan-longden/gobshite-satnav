@@ -32,8 +32,8 @@ _Last updated: 11 Dec 2026 — version 0.3.0 (Stages 1–3)_
 - Stage 8–9: testing on device, performance, signed release build, Play listing & policies.
 
 ## Known limitations
-- **Not yet compiled as a full Android build** — pure-logic files were compiled and tested; the full
-  APK build runs on GitHub Actions.
+- Compiles cleanly (GitHub Actions build 3, 11 Dec 2026) but **not yet tested on a real phone or a real drive**.
+- Debug APK is ~52 MB because it includes map engine libraries for every phone chip type; release builds will be split.
 - OSM limits and cameras are community data — incomplete in places; mobile cameras not covered.
 - Public Overpass API is fair-use: fine for testing, must be replaced before public launch.
 - Speed is GPS speed; can differ slightly from the car's speedo.
