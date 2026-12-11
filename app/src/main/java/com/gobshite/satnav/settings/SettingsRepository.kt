@@ -1,0 +1,81 @@
+package com.gobshite.satnav.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.gobshite.satnav.comedy.ComedyLevel
+import com.gobshite.satnav.comedy.JokeFrequency
+import com.gobshite.satnav.voice.Personality
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+enum class NightMode(val label: String) { AUTO("Auto (7pm – 7am)"), DAY("Always day"), NIGHT("Always night") }
+
+data class AppSettings(
+    val personality: Personality = Personality.GRUMPY_NORTHERN,
+    val voiceEnabled: Boolean = true,
+    val comedyLevel: ComedyLevel = ComedyLevel.CHEEKY,
+    val darkness: Int = 1,
+    val jokeFrequency: JokeFrequency = JokeFrequency.NORMAL,
+    val speedWarnings: Boolean = true,
+    val toleranceMph: Int = 2,
+    val limitChangeAlerts: Boolean = true,
+    val cameraAlerts: Boolean = true,
+    val nightMode: NightMode = NightMode.AUTO,
+)
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+class SettingsRepository(private val context: Context) {
+    private object Keys {
+        val personality = stringPreferencesKey("personality")
+        val voiceEnabled = booleanPreferencesKey("voice_enabled")
+        val comedyLevel = stringPreferencesKey("comedy_level")
+        val darkness = intPreferencesKey("darkness")
+        val jokeFrequency = stringPreferencesKey("joke_frequency")
+        val speedWarnings = booleanPreferencesKey("speed_warnings")
+        val tolerance = intPreferencesKey("tolerance_mph")
+        val limitChange = booleanPreferencesKey("limit_change_alerts")
+        val cameraAlerts = booleanPreferencesKey("camera_alerts")
+        val nightMode = stringPreferencesKey("night_mode")
+    }
+
+    private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
+        name?.let { n -> enumValues<T>().firstOrNull { it.name == n } } ?: default
+
+    val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
+        val d = AppSettings()
+        AppSettings(
+            personality = enumOr(p[Keys.personality], d.personality),
+            voiceEnabled = p[Keys.voiceEnabled] ?: d.voiceEnabled,
+            comedyLevel = enumOr(p[Keys.comedyLevel], d.comedyLevel),
+            darkness = (p[Keys.darkness] ?: d.darkness).coerceIn(0, 3),
+            jokeFrequency = enumOr(p[Keys.jokeFrequency], d.jokeFrequency),
+            speedWarnings = p[Keys.speedWarnings] ?: d.speedWarnings,
+            toleranceMph = (p[Keys.tolerance] ?: d.toleranceMph).coerceIn(0, 10),
+            limitChangeAlerts = p[Keys.limitChange] ?: d.limitChangeAlerts,
+            cameraAlerts = p[Keys.cameraAlerts] ?: d.cameraAlerts,
+            nightMode = enumOr(p[Keys.nightMode], d.nightMode),
+        )
+    }
+
+    suspend fun update(newSettings: AppSettings) {
+        context.dataStore.edit { p ->
+            p[Keys.personality] = newSettings.personality.name
+            p[Keys.voiceEnabled] = newSettings.voiceEnabled
+            p[Keys.comedyLevel] = newSettings.comedyLevel.name
+            p[Keys.darkness] = newSettings.darkness
+            p[Keys.jokeFrequency] = newSettings.jokeFrequency.name
+            p[Keys.speedWarnings] = newSettings.speedWarnings
+            p[Keys.tolerance] = newSettings.toleranceMph
+            p[Keys.limitChange] = newSettings.limitChangeAlerts
+            p[Keys.cameraAlerts] = newSettings.cameraAlerts
+            p[Keys.nightMode] = newSettings.nightMode.name
+        }
+    }
+}
