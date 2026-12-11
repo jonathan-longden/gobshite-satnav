@@ -8,32 +8,9 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: Test regional voices with sherpa-onnx
+      - name: Kokoro
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pip install -q sherpa-onnx==1.13.6 soundfile numpy 2>&1 | tail -2
-          for M in vits-piper-en_GB-vctk-medium-fp16 vits-piper-en_GB-vctk-medium-int8; do
-            curl -sSfL -o $M.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$M.tar.bz2 && tar xjf $M.tar.bz2
-            ls $M | head
-          done
-          cat > t.py <<'PY'
-          import sherpa_onnx, soundfile as sf, numpy as np, json, glob, time, sys
-          for m in ["vits-piper-en_GB-vctk-medium-fp16", "vits-piper-en_GB-vctk-medium-int8"]:
-              onnx = glob.glob(f"{m}/*.onnx")[0]
-              smap = json.load(open(onnx + ".json"))["speaker_id_map"]
-              print(m, onnx, "speakers:", len(smap), "p259" in smap, "p270" in smap)
-              try:
-                  cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=onnx, tokens=f"{m}/tokens.txt", data_dir=f"{m}/espeak-ng-data"), num_threads=2, provider="cpu"), max_num_sentences=1)
-                  tts = sherpa_onnx.OfflineTts(cfg)
-                  for spk, text in [("p259","Ay up me duck. Turn left at the next roundabout, yer what?"), ("p270","Ey up. Speed camera in three hundred yards. Don't be daft."), ("p286","Howay man, you've missed the turning again.")]:
-                      t=time.time(); a = tts.generate(text, sid=smap[spk], speed=1.0)
-                      s=np.array(a.samples); print(" ", spk, "sr", a.sample_rate, "n", len(s), "peak %.3f"%np.abs(s).max() if len(s) else 0, "%.2fs"%(time.time()-t))
-                      sf.write(f"{m.split('-')[-1]}-{spk}.wav", s, a.sample_rate)
-              except Exception as e:
-                  print("FAILED", m, repr(e))
-          PY
-          python3 t.py
-          ls -la *.wav
-          gh release delete voice-samples --repo ${{ github.repository }} -y 2>/dev/null || true
-          gh release create voice-samples *.wav --repo ${{ github.repository }} --prerelease --title "Voice samples (test)" --notes "Generated on CI to check the regional voice models." --target diag
+          gh api repos/k2-fsa/sherpa-onnx/releases/tags/tts-models --paginate --jq '.assets[] | select(.name|test("kokoro")) | "\(.name) \(.size)"'
+          curl -sSfL -o k.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.6/sherpa-onnx-1.13.6.aar && mkdir a && cd a && unzip -q ../k.aar && ls jni && mkdir c && cd c && unzip -q ../classes.jar && javap -cp . com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig | head -12
