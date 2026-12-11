@@ -31,12 +31,19 @@ class VoiceRouter(
         }
 
     init {
-        combine(phone.status, piper.status, usePiper) { p, n, useN -> if (useN) n else p }
+        combine(phone.status, piper.status, usePiper) { p, n, useN ->
+            when {
+                !useN -> p
+                n.ready -> n
+                // Regional voice not working: keep talking with the phone voice, and say why.
+                else -> p.copy(error = n.error ?: n.voiceDescription, voiceDescription = "Phone voice (regional voice not ready)")
+            }
+        }
             .onEach { _status.value = it }
             .launchIn(scope)
     }
 
-    private val current: VoiceProvider get() = if (usePiper.value) piper else phone
+    private val current: VoiceProvider get() = if (usePiper.value && piper.status.value.ready) piper else phone
 
     override fun selectVoice(name: String?) {
         if (name != null && name.startsWith("piper:") && piper.isInstalled(name)) {

@@ -101,6 +101,27 @@ enum class Personality(
             Situation.OVER_LIMIT to listOf("Ease up, bab, you'll have us in a hedge."),
         ),
     ),
+    NOTTINGHAM_CHAV(
+        "Nottingham chav", "p259", "a man from Nottingham", "Tracksuit, attitude, allergic to indicators.", 1.02f, 1.05f,
+        listOf("Ay up me duck.", "Yer what?", "Bruv.", "Oi oi."),
+        mapOf(
+            Situation.CHATTER to listOf(
+                "This traffic's well peak, me duck.",
+                "Is that a Greggs? Pull over, I'm starvin'.",
+                "Proper mardy driving that, innit.",
+                "Bare roundabouts round 'ere, fam. Every single one of 'em.",
+                "Turn the bass up. Not for me, for the street.",
+            ),
+            Situation.OVER_LIMIT to listOf(
+                "Slow down bruv, you ain't in Fast and Furious.",
+                "Easy, me duck. Points on your licence ain't a flex.",
+            ),
+            Situation.CAMERA to listOf("Camera, me duck. Don't be a donut."),
+            Situation.TRAFFIC_STOP to listOf("We've been sat 'ere longer than the queue at Goose Fair."),
+            Situation.MISSED_TURN to listOf("Bruv. That was the turn. Yer what? Yeah. That one."),
+            Situation.ARRIVAL to listOf("We're 'ere, me duck. Mint."),
+        ),
+    ),
     WELSH(
         "Welsh", "p232", "a man from Southern England (no Welsh speaker in the recordings)", "Sing-song, with a sting.", 1.02f, 1.0f,
         listOf("Duw duw.", "Tidy.", "Now then, butt."),

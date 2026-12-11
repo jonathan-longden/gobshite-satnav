@@ -168,7 +168,7 @@ private data class MenuItem(val number: Int, val title: String, val subtitle: St
 fun MainMenu(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val items = listOf(
         MenuItem(1, "Navigate", "Postcode or place", Screen.NAVIGATE),
-        MenuItem(2, "Choose your voice", "12 personalities, regional voices", Screen.VOICE),
+        MenuItem(2, "Choose your voice", "13 personalities, regional voices", Screen.VOICE),
         MenuItem(3, "Comedy settings", "Filth, darkness, frequency", Screen.COMEDY),
         MenuItem(4, "Speed settings", "Warnings, tolerance, cameras", Screen.SPEED),
         MenuItem(5, "Map settings", "Dark or light", Screen.MAP),
@@ -240,8 +240,10 @@ fun VoiceScreen(
         }
 
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NeonButton("▶  Play sample", primary = pack?.installed == true) { onTest() }
+            NeonButton("▶  Play sample", primary = true) { onTest() }
         }
+        Note("Speaking with: ${voiceStatus.voiceDescription}")
+        voiceStatus.error?.let { Text(it, color = GColors.Amber, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) }
 
         SectionTitle("Personality")
         RadioList(
@@ -307,7 +309,6 @@ fun VoiceScreen(
                 NeonButton("Delete regional voices pack", modifier = Modifier.padding(top = 12.dp)) { onDelete(pack.info) }
             }
         }
-        if (!voiceStatus.ready) Note(voiceStatus.voiceDescription)
     }
 }
 

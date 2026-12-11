@@ -25,7 +25,7 @@ class ComedyEngine(private val random: Random = Random.Default) {
 
         val fresh = { list: List<String> -> list.filterNot { it in recent }.ifEmpty { list } }
         val pick: String? = when {
-            own.isNotEmpty() && (generic.isEmpty() || random.nextFloat() < 0.4f) -> fresh(own).random(random)
+            own.isNotEmpty() && (generic.isEmpty() || random.nextFloat() < 0.6f) -> fresh(own).random(random)
             generic.isNotEmpty() -> {
                 val base = fresh(generic).random(random)
                 if (random.nextFloat() < 0.5f) "${personality.openers.random(random)} $base" else base

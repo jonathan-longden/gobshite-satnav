@@ -109,6 +109,8 @@ class PiperVoiceProvider(private val context: Context, private val scope: Corout
     @Volatile private var speed = 1.0f
     @Volatile private var speakerId = 0
     @Volatile private var speakerMap: Map<String, Int> = emptyMap()
+    @Volatile var lastError: String? = null
+        private set
 
     private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
@@ -254,9 +256,13 @@ class PiperVoiceProvider(private val context: Context, private val scope: Corout
                 val engine = tts
                 if (engine == null || gen != generation.get()) return@execute
                 val audio = engine.generate(text, sid, rate)
-                if (gen != generation.get() || audio.samples.isEmpty()) return@execute
+                if (gen != generation.get()) return@execute
+                if (audio.samples.isEmpty()) throw IllegalStateException("Voice produced no audio")
                 play(audio.samples, audio.sampleRate, gen)
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                lastError = "${e.javaClass.simpleName}: ${e.message}"
+                // Mark not-ready so speech falls back to the phone voice, and show why.
+                _status.value = _status.value.copy(ready = false, error = "Regional voice error — $lastError")
             } finally {
                 active.decrementAndGet()
                 onFinished?.invoke(utteranceId)
@@ -265,6 +271,9 @@ class PiperVoiceProvider(private val context: Context, private val scope: Corout
     }
 
     private fun play(samples: FloatArray, sampleRate: Int, gen: Int) {
+        // Convert to 16-bit PCM: supported on every Android device (float output isn't always).
+        val pcm = ShortArray(samples.size) { i -> (samples[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
+        val minBuf = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val t = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -274,21 +283,32 @@ class PiperVoiceProvider(private val context: Context, private val scope: Corout
             )
             .setAudioFormat(
                 AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setSampleRate(sampleRate)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build()
             )
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .setBufferSizeInBytes(samples.size * 4)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(maxOf(minBuf, sampleRate)) // ~0.5 s buffer
             .build()
+        if (t.state != AudioTrack.STATE_INITIALIZED) {
+            t.release()
+            throw IllegalStateException("Couldn't open the speaker")
+        }
         track = t
         try {
-            t.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
             t.play()
-            val durationMs = samples.size * 1000L / sampleRate
-            val end = System.currentTimeMillis() + durationMs + 150
-            while (System.currentTimeMillis() < end && gen == generation.get()) Thread.sleep(30)
+            var offset = 0
+            val chunk = sampleRate / 10
+            while (offset < pcm.size && gen == generation.get()) {
+                val n = t.write(pcm, offset, minOf(chunk, pcm.size - offset))
+                if (n < 0) throw IllegalStateException("Audio write failed ($n)")
+                offset += n
+            }
+            // Let the last buffer play out.
+            val end = System.currentTimeMillis() + 600
+            while (System.currentTimeMillis() < end && gen == generation.get() &&
+                t.playbackHeadPosition < pcm.size) Thread.sleep(20)
         } finally {
             runCatching { t.stop() }
             t.release()
