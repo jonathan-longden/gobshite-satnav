@@ -12,13 +12,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object GColors {
-    val Background = Color(0xFF0B0D12)
-    val Surface = Color(0xFF151922)
-    val SurfaceHigh = Color(0xFF1E2430)
-    val Accent = Color(0xFFFFC72C)     // road-sign amber
-    val Danger = Color(0xFFD7263D)     // limit-sign red
-    val Ok = Color(0xFF2ECC71)
-    val TextDim = Color(0xFF9AA3B2)
+    val Background = Color(0xFF000000)   // jet black
+    val Surface = Color(0xFF0A0B10)      // panels (used sparingly)
+    val SurfaceHigh = Color(0xFF16181F)
+    val Line = Color(0xFF1E2029)         // hairline dividers
+    val Accent = Color(0xFF00E5FF)       // neon cyan
+    val Danger = Color(0xFFFF2D55)       // neon red
+    val Ok = Color(0xFF39FF88)           // neon green
+    val Amber = Color(0xFFFFB300)        // camera warnings
+    val TextDim = Color(0xFF7C8394)
 }
 
 private val scheme = darkColorScheme(

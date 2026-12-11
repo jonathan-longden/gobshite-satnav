@@ -20,6 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,6 +68,12 @@ fun NavigateScreen(
                 placeholder = { Text("Postcode, place or address") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { doSearch() }),
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = GColors.Accent, unfocusedBorderColor = GColors.Line,
+                    cursorColor = GColors.Accent, focusedTextColor = androidx.compose.ui.graphics.Color.White,
+                    unfocusedTextColor = androidx.compose.ui.graphics.Color.White,
+                ),
                 trailingIcon = {
                     if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear") }
                 },
@@ -80,17 +88,17 @@ fun NavigateScreen(
             search.error != null -> Text(search.error, color = GColors.Danger)
         }
         if (search.results.isNotEmpty()) {
-            Text("Results", color = GColors.Accent, fontWeight = FontWeight.Bold)
+            Text("Results".uppercase(), color = GColors.Accent, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.5.sp)
             search.results.forEach { p ->
                 PlaceRow(p, favourites.any { it.sameAs(p) }, onPick, onToggleFavourite)
             }
         }
         if (favourites.isNotEmpty()) {
-            Text("Favourites", color = GColors.Accent, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            Text("Favourites".uppercase(), color = GColors.Accent, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 8.dp))
             favourites.forEach { p -> PlaceRow(p, true, onPick, onToggleFavourite) }
         }
         if (recents.isNotEmpty()) {
-            Text("Recent", color = GColors.Accent, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            Text("Recent".uppercase(), color = GColors.Accent, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 8.dp))
             recents.take(8).forEach { p -> PlaceRow(p, favourites.any { it.sameAs(p) }, onPick, onToggleFavourite) }
         }
         Text(
@@ -128,12 +136,12 @@ fun PlaceRow(
     onRemove: ((Place) -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(14.dp)).background(GColors.Surface)
-            .clickable { onPick(place) }.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 68.dp)
+            .clickable { onPick(place) }.padding(top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(place.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(place.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (place.address.isNotBlank()) Text(place.address, color = GColors.TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = { onToggleFavourite(place) }, modifier = Modifier.size(52.dp)) {
@@ -149,4 +157,5 @@ fun PlaceRow(
             }
         }
     }
+    HorizontalDivider(color = GColors.Line, thickness = 1.dp)
 }

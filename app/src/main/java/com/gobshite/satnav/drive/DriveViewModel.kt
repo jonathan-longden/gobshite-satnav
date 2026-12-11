@@ -24,6 +24,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -63,10 +67,39 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     val voices: StateFlow<List<com.gobshite.satnav.voice.VoiceOption>> = app.voice.voices
     val britishVoices: StateFlow<List<com.gobshite.satnav.voice.PiperVoiceUi>> = app.piper.catalogue
 
+    private fun effectiveVoice(s: AppSettings): String? {
+        val packKey = com.gobshite.satnav.voice.PiperCatalogue.packKey(s.personality.speaker)
+        return if (s.matchVoice && app.piper.isInstalled(packKey)) packKey else s.voiceName.ifBlank { null }
+    }
+
+    /** Pick a personality and hear it straight away. */
+    fun choosePersonality(p: com.gobshite.satnav.voice.Personality) {
+        val updated = settings.value.copy(personality = p)
+        announcer.personality = p
+        app.voice.selectVoice(effectiveVoice(updated))
+        updateSettings { it.copy(personality = p) }
+        sampleWhenReady()
+    }
+
+    fun setMatchVoice(on: Boolean) {
+        val updated = settings.value.copy(matchVoice = on)
+        app.voice.selectVoice(effectiveVoice(updated))
+        updateSettings { it.copy(matchVoice = on) }
+        sampleWhenReady()
+    }
+
+    private fun sampleWhenReady() {
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(300)
+            kotlinx.coroutines.withTimeoutOrNull(8_000) { app.voice.status.first { it.ready } }
+            testLine()
+        }
+    }
+
     /** Switch voice immediately (not after the settings write) and play a sample once it's ready. */
     fun chooseVoice(key: String) {
         app.voice.selectVoice(key.ifBlank { null })
-        updateSettings { it.copy(voiceName = key) }
+        updateSettings { it.copy(voiceName = key, matchVoice = false) }
         viewModelScope.launch {
             kotlinx.coroutines.delay(300)
             kotlinx.coroutines.withTimeoutOrNull(8_000) { app.voice.status.first { it.ready } }
@@ -116,8 +149,21 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
             settings.collect { s ->
                 announcer.enabled = s.voiceEnabled
                 announcer.personality = s.personality
-                app.voice.selectVoice(s.voiceName.ifBlank { null })
                 _state.update { it.copy(night = isNight(s.nightMode)) }
+            }
+        }
+        // Pick the voice: the personality's regional speaker if the pack is installed, else the user's choice.
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(settings, app.piper.catalogue) { s, _ -> effectiveVoice(s) }
+                .distinctUntilChanged()
+                .collect { app.voice.selectVoice(it) }
+        }
+        // Grab the regional voices pack automatically on Wi-Fi (it's ~42 MB).
+        viewModelScope.launch {
+            val pack = com.gobshite.satnav.voice.PiperCatalogue.voices.first { it.id == com.gobshite.satnav.voice.PiperCatalogue.PACK_ID }
+            val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+            if (!app.piper.isInstalled(pack.settingKey) && cm != null && !cm.isActiveNetworkMetered && cm.activeNetwork != null) {
+                app.piper.download(pack)
             }
         }
         viewModelScope.launch {
@@ -132,11 +178,12 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     fun start() {
         if (locationJob != null) return
         locationJob = viewModelScope.launch {
-            app.locationRepository.updates().collect { onLocation(it) }
+            // conflate(): if the phone is busy, skip stale fixes instead of queueing them.
+            app.locationRepository.updates().conflate().collect { onLocation(it) }
         }
     }
 
-    private fun onLocation(loc: Location) {
+    private suspend fun onLocation(loc: Location) {
         val s = settings.value
         val now = System.currentTimeMillis()
         app.navigation.onLocation(loc)
@@ -147,12 +194,16 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         val mph = loc.speedMph()
         val accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 99.0
 
-        val match = roads.matchRoad(loc.latitude, loc.longitude, heading, speedMs, accuracy, previousRoadId)
+        // Heavy geometry work runs off the UI thread so taps stay responsive.
+        val prevId = previousRoadId
+        val match = withContext(Dispatchers.Default) {
+            roads.matchRoad(loc.latitude, loc.longitude, heading, speedMs, accuracy, prevId)
+        }
         previousRoadId = match?.road?.id
         val limit = match?.road?.limit ?: SpeedLimit.Unknown
         val limitMph = limit.mphOrNull
         val over = s.speedWarnings && limitMph != null && mph != null && mph > limitMph + s.toleranceMph
-        val camera = if (s.cameraAlerts) roads.cameraAhead(loc.latitude, loc.longitude, heading) else null
+        val camera = if (s.cameraAlerts) withContext(Dispatchers.Default) { roads.cameraAhead(loc.latitude, loc.longitude, heading) } else null
 
         _state.update {
             it.copy(

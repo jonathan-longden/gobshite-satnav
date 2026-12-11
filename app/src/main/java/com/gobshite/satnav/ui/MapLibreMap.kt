@@ -111,26 +111,29 @@ fun MapLibreMap(
             loaded.addSource(GeoJsonSource(ALT_SOURCE))
             loaded.addLayer(
                 LineLayer(ALT_LAYER, ALT_SOURCE).withProperties(
-                    PropertyFactory.lineColor("#8A93A3"),
-                    PropertyFactory.lineWidth(6f),
-                    PropertyFactory.lineOpacity(0.8f),
+                    PropertyFactory.lineColor("#3A3F4B"),
+                    PropertyFactory.lineWidth(5f),
+                    PropertyFactory.lineOpacity(0.9f),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 )
             )
             loaded.addSource(GeoJsonSource(ROUTE_SOURCE))
             loaded.addLayer(
+                // Neon glow under the route line.
                 LineLayer(ROUTE_CASING_LAYER, ROUTE_SOURCE).withProperties(
-                    PropertyFactory.lineColor("#0B0D12"),
-                    PropertyFactory.lineWidth(11f),
+                    PropertyFactory.lineColor("#00E5FF"),
+                    PropertyFactory.lineWidth(16f),
+                    PropertyFactory.lineBlur(10f),
+                    PropertyFactory.lineOpacity(0.35f),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 )
             )
             loaded.addLayer(
                 LineLayer(ROUTE_LAYER, ROUTE_SOURCE).withProperties(
-                    PropertyFactory.lineColor("#2F80ED"),
-                    PropertyFactory.lineWidth(7f),
+                    PropertyFactory.lineColor("#00E5FF"),
+                    PropertyFactory.lineWidth(5f),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 )
@@ -139,8 +142,8 @@ fun MapLibreMap(
             loaded.addLayer(
                 CircleLayer(DEST_LAYER, DEST_SOURCE).withProperties(
                     PropertyFactory.circleRadius(10f),
-                    PropertyFactory.circleColor("#D7263D"),
-                    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                    PropertyFactory.circleColor("#FF2D55"),
+                    PropertyFactory.circleStrokeColor("#000000"),
                     PropertyFactory.circleStrokeWidth(3f),
                 )
             )
@@ -148,7 +151,7 @@ fun MapLibreMap(
             loaded.addLayer(
                 CircleLayer(CAMERA_LAYER, CAMERA_SOURCE).withProperties(
                     PropertyFactory.circleRadius(8f),
-                    PropertyFactory.circleColor("#FFC72C"),
+                    PropertyFactory.circleColor("#FFB300"),
                     PropertyFactory.circleStrokeColor("#000000"),
                     PropertyFactory.circleStrokeWidth(2.5f),
                 )
@@ -157,6 +160,14 @@ fun MapLibreMap(
             lc.activateLocationComponent(
                 LocationComponentActivationOptions.builder(context, loaded)
                     .useDefaultLocationEngine(false) // we feed it our own fused-location fixes
+                    .locationComponentOptions(
+                        org.maplibre.android.location.LocationComponentOptions.builder(context)
+                            .foregroundTintColor(0xFF00E5FF.toInt())
+                            .bearingTintColor(0xFF00E5FF.toInt())
+                            .accuracyColor(0xFF00E5FF.toInt())
+                            .accuracyAlpha(0.12f)
+                            .build()
+                    )
                     .build()
             )
             lc.isLocationComponentEnabled = true

@@ -44,7 +44,15 @@ data class PiperVoiceInfo(
 }
 
 object PiperCatalogue {
+    const val PACK_ID = "vctk"
+
     val voices = listOf(
+        PiperVoiceInfo(
+            PACK_ID, "Regional voices pack",
+            "Voices of real people from around Britain — Yorkshire, Newcastle, Birmingham, London, Essex, Scotland and more. One download covers every personality.",
+            "vits-piper-en_GB-vctk-medium-fp16", 42,
+            "Piper VCTK voice, CSTR VCTK Corpus (University of Edinburgh), CC BY 4.0",
+        ),
         PiperVoiceInfo(
             "northern_english_male", "Northern English · male",
             "Recorded from a real speaker from the North of England.",
@@ -65,7 +73,12 @@ object PiperCatalogue {
         ),
     )
 
-    fun byKey(key: String): PiperVoiceInfo? = voices.firstOrNull { it.settingKey == key }
+    /** Keys look like "piper:alba" or, for the multi-speaker pack, "piper:vctk#p270". */
+    fun byKey(key: String): PiperVoiceInfo? = voices.firstOrNull { it.settingKey == key.substringBefore('#') }
+
+    fun speakerOf(key: String): String? = key.substringAfter('#', "").ifBlank { null }
+
+    fun packKey(speaker: String) = "piper:$PACK_ID#$speaker"
 }
 
 data class PiperVoiceUi(
@@ -94,6 +107,8 @@ class PiperVoiceProvider(private val context: Context, private val scope: Corout
     @Volatile private var loadedId: String? = null
     @Volatile private var track: AudioTrack? = null
     @Volatile private var speed = 1.0f
+    @Volatile private var speakerId = 0
+    @Volatile private var speakerMap: Map<String, Int> = emptyMap()
 
     private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
@@ -170,7 +185,12 @@ class PiperVoiceProvider(private val context: Context, private val scope: Corout
     /** Loads a downloaded voice on the worker thread. */
     fun load(key: String) {
         val info = PiperCatalogue.byKey(key) ?: return
-        if (loadedId == info.id && tts != null) return
+        val speaker = PiperCatalogue.speakerOf(key)
+        if (loadedId == info.id && tts != null) {
+            speakerId = speaker?.let { speakerMap[it] } ?: 0
+            _status.value = VoiceStatus(true, info.title, currentVoice = key)
+            return
+        }
         _status.value = VoiceStatus(false, "Loading ${info.title}…")
         worker.execute {
             try {
@@ -193,8 +213,15 @@ class PiperVoiceProvider(private val context: Context, private val scope: Corout
                     maxNumSentences = 1,
                 )
                 tts = OfflineTts(config = config)
+                // Multi-speaker models list their speakers (e.g. "p270") in the .onnx.json file.
+                speakerMap = runCatching {
+                    val json = org.json.JSONObject(File(model.absolutePath + ".json").readText())
+                    val m = json.optJSONObject("speaker_id_map")
+                    m?.keys()?.asSequence()?.associateWith { m.getInt(it) }.orEmpty()
+                }.getOrDefault(emptyMap())
+                speakerId = speaker?.let { speakerMap[it] } ?: 0
                 loadedId = info.id
-                _status.value = VoiceStatus(true, info.title, currentVoice = info.settingKey)
+                _status.value = VoiceStatus(true, info.title, currentVoice = key)
             } catch (e: Throwable) {
                 loadedId = null
                 _status.value = VoiceStatus(false, "Couldn't load ${info.title}", e.message)
@@ -220,12 +247,13 @@ class PiperVoiceProvider(private val context: Context, private val scope: Corout
         if (interrupt) stopPlayback()
         val gen = generation.get()
         val rate = speed
+        val sid = speakerId
         active.incrementAndGet()
         worker.execute {
             try {
                 val engine = tts
                 if (engine == null || gen != generation.get()) return@execute
-                val audio = engine.generate(text, 0, rate)
+                val audio = engine.generate(text, sid, rate)
                 if (gen != generation.get() || audio.samples.isEmpty()) return@execute
                 play(audio.samples, audio.sampleRate, gen)
             } catch (_: Throwable) {

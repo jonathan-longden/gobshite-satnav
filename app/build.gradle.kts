@@ -12,8 +12,8 @@ android {
         applicationId = "com.gobshite.satnav"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.6.0"
         // Real phones only (keeps the APK smaller): 64-bit and 32-bit ARM.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -31,7 +31,11 @@ android {
 
     buildTypes {
         release {
+            // Optimised (non-debug) build: Compose apps are far smoother outside debug mode.
             isMinifyEnabled = false
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug") // test key until Play release
+
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

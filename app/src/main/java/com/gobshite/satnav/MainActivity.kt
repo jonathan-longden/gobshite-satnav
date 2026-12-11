@@ -141,7 +141,7 @@ private fun AppContent(vm: DriveViewModel) {
             )
             Screen.VOICE -> VoiceScreen(
                 settings, voiceStatus, voices, britishVoices, vm::updateSettings, { vm.testLine() },
-                vm::chooseVoice, vm::downloadVoice, vm::deleteVoice, toMenu,
+                vm::chooseVoice, vm::choosePersonality, vm::setMatchVoice, vm::downloadVoice, vm::deleteVoice, toMenu,
             )
             Screen.COMEDY -> ComedyScreen(settings, vm::updateSettings, { vm.testLine(it) }, toMenu)
             Screen.SPEED -> SpeedScreen(settings, vm::updateSettings, toMenu)

@@ -31,6 +31,8 @@ data class AppSettings(
     val avoidTolls: Boolean = false,
     /** Empty = automatic (most natural UK voice). */
     val voiceName: String = "",
+    /** Use the regional voices pack speaker that matches the personality. */
+    val matchVoice: Boolean = true,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -50,6 +52,7 @@ class SettingsRepository(private val context: Context) {
         val avoidMotorways = booleanPreferencesKey("avoid_motorways")
         val avoidTolls = booleanPreferencesKey("avoid_tolls")
         val voiceName = stringPreferencesKey("voice_name")
+        val matchVoice = booleanPreferencesKey("match_voice")
     }
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -71,6 +74,7 @@ class SettingsRepository(private val context: Context) {
             avoidMotorways = p[Keys.avoidMotorways] ?: d.avoidMotorways,
             avoidTolls = p[Keys.avoidTolls] ?: d.avoidTolls,
             voiceName = p[Keys.voiceName] ?: d.voiceName,
+            matchVoice = p[Keys.matchVoice] ?: d.matchVoice,
         )
     }
 
@@ -89,6 +93,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.avoidMotorways] = newSettings.avoidMotorways
             p[Keys.avoidTolls] = newSettings.avoidTolls
             p[Keys.voiceName] = newSettings.voiceName
+            p[Keys.matchVoice] = newSettings.matchVoice
         }
     }
 }
