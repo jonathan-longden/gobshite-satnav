@@ -35,6 +35,10 @@ interface VoiceProvider {
     fun selectVoice(name: String?)
     fun setDelivery(pitch: Float, rate: Float)
     fun speak(text: String, utteranceId: String, interrupt: Boolean)
+
+    /** Speak a line made of parts (e.g. opener + joke). Jokes may use pre-rendered clips. */
+    fun speakParts(parts: List<String>, utteranceId: String, interrupt: Boolean, isJoke: Boolean) =
+        speak(parts.joinToString(" "), utteranceId, interrupt)
     fun stop()
     fun isSpeaking(): Boolean
     fun shutdown()

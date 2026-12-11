@@ -33,6 +33,7 @@ data class AppSettings(
     val voiceName: String = "",
     /** Use the regional voices pack speaker that matches the personality. */
     val matchVoice: Boolean = true,
+    val voiceStyle: com.gobshite.satnav.voice.VoiceStyle = com.gobshite.satnav.voice.VoiceStyle.REGIONAL,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -53,6 +54,7 @@ class SettingsRepository(private val context: Context) {
         val avoidTolls = booleanPreferencesKey("avoid_tolls")
         val voiceName = stringPreferencesKey("voice_name")
         val matchVoice = booleanPreferencesKey("match_voice")
+        val voiceStyle = stringPreferencesKey("voice_style")
     }
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -75,6 +77,7 @@ class SettingsRepository(private val context: Context) {
             avoidTolls = p[Keys.avoidTolls] ?: d.avoidTolls,
             voiceName = p[Keys.voiceName] ?: d.voiceName,
             matchVoice = p[Keys.matchVoice] ?: d.matchVoice,
+            voiceStyle = enumOr(p[Keys.voiceStyle], d.voiceStyle),
         )
     }
 
@@ -94,6 +97,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.avoidTolls] = newSettings.avoidTolls
             p[Keys.voiceName] = newSettings.voiceName
             p[Keys.matchVoice] = newSettings.matchVoice
+            p[Keys.voiceStyle] = newSettings.voiceStyle.name
         }
     }
 }

@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import com.gobshite.satnav.voice.PiperCatalogue
+import com.gobshite.satnav.voice.VoiceStyle
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.Dispatchers
@@ -65,53 +67,88 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
 
     val voiceStatus: StateFlow<VoiceStatus> = app.voice.status
     val voices: StateFlow<List<com.gobshite.satnav.voice.VoiceOption>> = app.voice.voices
-    val britishVoices: StateFlow<List<com.gobshite.satnav.voice.PiperVoiceUi>> = app.piper.catalogue
+    val britishVoices: StateFlow<List<com.gobshite.satnav.voice.PiperVoiceUi>> = app.downloads.catalogue
 
-    private fun effectiveVoice(s: AppSettings): String? {
-        val packKey = com.gobshite.satnav.voice.PiperCatalogue.packKey(s.personality.speaker)
-        return if (s.matchVoice && app.piper.isInstalled(packKey)) packKey else s.voiceName.ifBlank { null }
+    private data class VoicePlan(
+        val style: VoiceStyle, val regionalKey: String?, val naturalKey: String?, val phoneVoice: String?,
+        val personality: com.gobshite.satnav.voice.Personality,
+        val level: com.gobshite.satnav.comedy.ComedyLevel, val darkness: Int,
+        val installed: Set<String>,
+    )
+
+    private fun voicePlan(s: AppSettings): VoicePlan {
+        val packKey = PiperCatalogue.packKey(s.personality.speaker)
+        val regional = when {
+            s.matchVoice && app.downloads.isInstalled(packKey) -> packKey
+            s.voiceName.startsWith("piper:") -> s.voiceName
+            else -> null
+        }
+        val installed = britishVoices.value.filter { it.installed }.map { it.info.id }.toSet()
+        return VoicePlan(
+            s.voiceStyle, regional, PiperCatalogue.naturalKey(s.personality.naturalVoice),
+            s.voiceName.takeUnless { it.startsWith("piper:") }?.ifBlank { null },
+            s.personality, s.comedyLevel, s.darkness, installed,
+        )
+    }
+
+    private fun applyVoice(s: AppSettings) {
+        val plan = voicePlan(s)
+        app.router.configure(plan.style, plan.regionalKey, plan.naturalKey, plan.phoneVoice)
+        val naturalReady = plan.style != VoiceStyle.REGIONAL && PiperCatalogue.NATURAL_ID in plan.installed
+        app.navigation.extraLeadS = if (plan.style == VoiceStyle.NATURAL && naturalReady) 6.0 else 0.0
+        // Make every joke this personality might say in advance, so the natural voice plays them instantly.
+        if (naturalReady) app.router.prerender(comedy.allLines(s.personality, s.comedyLevel, s.darkness))
     }
 
     /** Pick a personality and hear it straight away. */
     fun choosePersonality(p: com.gobshite.satnav.voice.Personality) {
         val updated = settings.value.copy(personality = p)
         announcer.personality = p
-        app.voice.selectVoice(effectiveVoice(updated))
+        applyVoice(updated)
         updateSettings { it.copy(personality = p) }
         sampleWhenReady()
     }
 
     fun setMatchVoice(on: Boolean) {
         val updated = settings.value.copy(matchVoice = on)
-        app.voice.selectVoice(effectiveVoice(updated))
+        applyVoice(updated)
         updateSettings { it.copy(matchVoice = on) }
         sampleWhenReady()
+    }
+
+    fun setVoiceStyle(style: VoiceStyle) {
+        val updated = settings.value.copy(voiceStyle = style)
+        updateSettings { it.copy(voiceStyle = style) }
+        val natural = PiperCatalogue.info(PiperCatalogue.NATURAL_ID)
+        if (style != VoiceStyle.REGIONAL && !app.downloads.isInstalled(natural)) {
+            app.downloads.download(natural) // user chose it; the button shows the size
+        } else {
+            applyVoice(updated)
+            sampleWhenReady()
+        }
     }
 
     private fun sampleWhenReady() {
         viewModelScope.launch {
             kotlinx.coroutines.delay(300)
-            kotlinx.coroutines.withTimeoutOrNull(8_000) { app.voice.status.first { it.ready } }
+            kotlinx.coroutines.withTimeoutOrNull(10_000) { app.voice.status.first { it.ready } }
             testLine()
         }
     }
 
-    /** Switch voice immediately (not after the settings write) and play a sample once it's ready. */
+    /** Pick one voice for everyone (from "Other voices"). */
     fun chooseVoice(key: String) {
-        app.voice.selectVoice(key.ifBlank { null })
-        updateSettings { it.copy(voiceName = key, matchVoice = false) }
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(300)
-            kotlinx.coroutines.withTimeoutOrNull(8_000) { app.voice.status.first { it.ready } }
-            testLine()
-        }
+        val updated = settings.value.copy(voiceName = key, matchVoice = false, voiceStyle = VoiceStyle.REGIONAL)
+        applyVoice(updated)
+        updateSettings { it.copy(voiceName = key, matchVoice = false, voiceStyle = VoiceStyle.REGIONAL) }
+        sampleWhenReady()
     }
 
-    fun downloadVoice(v: com.gobshite.satnav.voice.PiperVoiceInfo) = app.piper.download(v)
+    fun downloadVoice(v: com.gobshite.satnav.voice.PiperVoiceInfo) = app.downloads.download(v)
 
     fun deleteVoice(v: com.gobshite.satnav.voice.PiperVoiceInfo) {
-        if (settings.value.voiceName == v.settingKey) chooseVoice("")
-        app.piper.delete(v)
+        if (settings.value.voiceName == v.settingKey) updateSettings { it.copy(voiceName = "") }
+        app.downloads.delete(v)
     }
 
     private val _state = MutableStateFlow(DriveUiState())
@@ -152,18 +189,18 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
                 _state.update { it.copy(night = isNight(s.nightMode)) }
             }
         }
-        // Pick the voice: the personality's regional speaker if the pack is installed, else the user's choice.
+        // Re-plan voices whenever settings change or a voice finishes downloading.
         viewModelScope.launch {
-            kotlinx.coroutines.flow.combine(settings, app.piper.catalogue) { s, _ -> effectiveVoice(s) }
-                .distinctUntilChanged()
-                .collect { app.voice.selectVoice(it) }
+            kotlinx.coroutines.flow.combine(settings, app.downloads.catalogue) { s, _ -> s to voicePlan(s) }
+                .distinctUntilChanged { a, b -> a.second == b.second }
+                .collect { (s, _) -> applyVoice(s) }
         }
         // Grab the regional voices pack automatically on Wi-Fi (it's ~42 MB).
         viewModelScope.launch {
-            val pack = com.gobshite.satnav.voice.PiperCatalogue.voices.first { it.id == com.gobshite.satnav.voice.PiperCatalogue.PACK_ID }
+            val pack = PiperCatalogue.info(PiperCatalogue.PACK_ID)
             val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
-            if (!app.piper.isInstalled(pack.settingKey) && cm != null && !cm.isActiveNetworkMetered && cm.activeNetwork != null) {
-                app.piper.download(pack)
+            if (!app.downloads.isInstalled(pack) && cm != null && !cm.isActiveNetworkMetered && cm.activeNetwork != null) {
+                app.downloads.download(pack)
             }
         }
         viewModelScope.launch {
@@ -291,15 +328,15 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         // Reactive jokes ("force") still respect a short minimum gap so we don't nag.
         val gap = if (force) 45_000L else s.jokeFrequency.minGapMs
         if (now - lastComedyMs < gap) return
-        val line = comedy.line(situation, s.personality, s.comedyLevel, s.darkness) ?: return
-        if (announcer.say(line, Priority.COMEDY, followUp = force)) lastComedyMs = now
+        val parts = comedy.lineParts(situation, s.personality, s.comedyLevel, s.darkness) ?: return
+        if (announcer.sayParts(parts, Priority.COMEDY, followUp = force)) lastComedyMs = now
     }
 
     /** Used by the settings screens' "Test" buttons. Bypasses frequency limits. */
     fun testLine(situation: Situation = Situation.CHATTER) {
         val s = settings.value
-        val line = comedy.line(situation, s.personality, s.comedyLevel, s.darkness) ?: return
-        announcer.say(line, Priority.NAVIGATION)
+        val parts = comedy.lineParts(situation, s.personality, s.comedyLevel, s.darkness) ?: return
+        announcer.sayParts(parts, Priority.NAVIGATION, isJoke = true)
     }
 
     // ---- Search & navigation ----

@@ -15,6 +15,8 @@ enum class Personality(
     val speaker: String,
     /** Who that speaker is, shown in the UI. */
     val speakerDescription: String,
+    /** Kokoro British voice used in Natural/Mixed styles. */
+    val naturalVoice: String,
     val tagline: String,
     val pitch: Float,
     val rate: Float,
@@ -22,7 +24,7 @@ enum class Personality(
     val lines: Map<Situation, List<String>>,
 ) {
     GRUMPY_NORTHERN(
-        "Grumpy Northern bloke", "p287", "a man from York", "Has seen it all. Liked none of it.", 0.95f, 0.97f,
+        "Grumpy Northern bloke", "p287", "a man from York", "bm_george", "Has seen it all. Liked none of it.", 0.95f, 0.97f,
         listOf("Right.", "Typical.", "Don't start."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -35,7 +37,7 @@ enum class Personality(
         ),
     ),
     YORKSHIRE(
-        "Yorkshire", "p270", "a man from Yorkshire", "Says what it thinks. Thinks you're daft.", 0.98f, 0.97f,
+        "Yorkshire", "p270", "a man from Yorkshire", "bm_lewis", "Says what it thinks. Thinks you're daft.", 0.98f, 0.97f,
         listOf("Ey up.", "Now then.", "By 'eck."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -47,7 +49,7 @@ enum class Personality(
         ),
     ),
     SCOTTISH(
-        "Scottish", "p285", "a man from Edinburgh", "Weather-hardened. Patience thin.", 0.98f, 1.0f,
+        "Scottish", "p285", "a man from Edinburgh", "bm_george", "Weather-hardened. Patience thin.", 0.98f, 1.0f,
         listOf("Och.", "Right, pal.", "Aye, well."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -58,7 +60,7 @@ enum class Personality(
         ),
     ),
     GEORDIE(
-        "Geordie", "p286", "a man from Newcastle", "Cheerful. Loud. Probably no coat.", 1.02f, 1.02f,
+        "Geordie", "p286", "a man from Newcastle", "bm_lewis", "Cheerful. Loud. Probably no coat.", 1.02f, 1.02f,
         listOf("Howay man.", "Why aye.", "Haddaway."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -69,7 +71,7 @@ enum class Personality(
         ),
     ),
     SCOUSE(
-        "Scouse", "p278", "a man from Cheshire (no Liverpool speaker in the recordings)", "Quick wit, quicker opinions.", 1.02f, 1.05f,
+        "Scouse", "p278", "a man from Cheshire (no Liverpool speaker in the recordings)", "bm_lewis", "Quick wit, quicker opinions.", 1.02f, 1.05f,
         listOf("Calm down, calm down.", "Ey, la.", "Sound."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -80,7 +82,7 @@ enum class Personality(
         ),
     ),
     COCKNEY(
-        "Cockney", "p243", "a man from London", "Market-stall patter, satnav prices.", 1.0f, 1.05f,
+        "Cockney", "p243", "a man from London", "bm_george", "Market-stall patter, satnav prices.", 1.0f, 1.05f,
         listOf("Blimey.", "Oi oi.", "Leave it out."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -91,7 +93,7 @@ enum class Personality(
         ),
     ),
     BRUMMIE(
-        "Brummie", "p256", "a man from Birmingham", "Laid back. Lost on Spaghetti Junction.", 0.98f, 0.97f,
+        "Brummie", "p256", "a man from Birmingham", "bm_lewis", "Laid back. Lost on Spaghetti Junction.", 0.98f, 0.97f,
         listOf("Alright, bab.", "Tara-a-bit.", "Ow am ya."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -102,7 +104,7 @@ enum class Personality(
         ),
     ),
     NOTTINGHAM_CHAV(
-        "Nottingham chav", "p259", "a man from Nottingham", "Tracksuit, attitude, allergic to indicators.", 1.02f, 1.05f,
+        "Nottingham chav", "p259", "a man from Nottingham", "bm_lewis", "Tracksuit, attitude, allergic to indicators.", 1.02f, 1.05f,
         listOf("Ay up me duck.", "Yer what?", "Bruv.", "Oi oi."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -123,7 +125,7 @@ enum class Personality(
         ),
     ),
     WELSH(
-        "Welsh", "p232", "a man from Southern England (no Welsh speaker in the recordings)", "Sing-song, with a sting.", 1.02f, 1.0f,
+        "Welsh", "p232", "a man from Southern England (no Welsh speaker in the recordings)", "bm_george", "Sing-song, with a sting.", 1.02f, 1.0f,
         listOf("Duw duw.", "Tidy.", "Now then, butt."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -134,7 +136,7 @@ enum class Personality(
         ),
     ),
     ESSEX(
-        "Essex", "p274", "a man from Essex", "Glam, dramatic, judging your trainers.", 1.05f, 1.05f,
+        "Essex", "p274", "a man from Essex", "bm_lewis", "Glam, dramatic, judging your trainers.", 1.05f, 1.05f,
         listOf("Shut up!", "Oh my god.", "Babe."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -145,7 +147,7 @@ enum class Personality(
         ),
     ),
     MANCHESTER(
-        "Manchester", "p236", "a woman from Manchester (only women from Manchester in the recordings)", "Swaggering. Damp.", 1.0f, 1.02f,
+        "Manchester", "p236", "a woman from Manchester (only women from Manchester in the recordings)", "bf_emma", "Swaggering. Damp.", 1.0f, 1.02f,
         listOf("Our kid.", "Mint.", "Sound as a pound."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -156,7 +158,7 @@ enum class Personality(
         ),
     ),
     WEST_COUNTRY(
-        "West Country", "p239", "a woman from South-West England", "Unhurried. Deeply unbothered.", 0.98f, 0.94f,
+        "West Country", "p239", "a woman from South-West England", "bf_isabella", "Unhurried. Deeply unbothered.", 0.98f, 0.94f,
         listOf("Alright, my lover.", "Proper job.", "Ooh, arr."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -167,7 +169,7 @@ enum class Personality(
         ),
     ),
     POSH_ENGLISH(
-        "Posh English", "p226", "a man from Surrey", "Disappointed in you, frightfully.", 1.0f, 0.96f,
+        "Posh English", "p226", "a man from Surrey", "bm_george", "Disappointed in you, frightfully.", 1.0f, 0.96f,
         listOf("I say.", "Good heavens.", "Oh, splendid."),
         mapOf(
             Situation.CHATTER to listOf(

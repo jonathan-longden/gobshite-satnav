@@ -12,8 +12,8 @@ android {
         applicationId = "com.gobshite.satnav"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.6.1"
+        versionCode = 9
+        versionName = "0.7.0"
         // Real phones only (keeps the APK smaller): 64-bit and 32-bit ARM.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

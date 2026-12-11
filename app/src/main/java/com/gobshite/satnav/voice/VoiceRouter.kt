@@ -7,18 +7,29 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
+enum class VoiceStyle(val label: String, val description: String) {
+    REGIONAL("Regional", "Accents from real people around Britain. Fast — best for directions."),
+    MIXED("Mixed", "Natural voice for jokes (made in advance, so instant). Regional voice for directions."),
+    NATURAL("Natural everything", "Natural voice for everything. Slower, so turn directions are given earlier."),
+}
+
 /**
- * Sends speech to whichever engine the user picked: a downloaded British neural voice
- * ("piper:<id>") or the phone's own text-to-speech.
+ * Decides which engine says what:
+ *  - live speech (directions, warnings): regional voice, or natural in NATURAL style
+ *  - jokes: pre-rendered natural clips in MIXED/NATURAL style when ready, else live voice
+ * Falls back to the phone's own voice whenever a downloaded voice isn't ready.
  */
 class VoiceRouter(
     private val phone: AndroidTtsProvider,
-    val piper: PiperVoiceProvider,
+    val regional: SherpaVoice,
+    val natural: SherpaVoice,
     scope: CoroutineScope,
 ) : VoiceProvider {
     override val id = "router"
 
-    private val usePiper = MutableStateFlow(false)
+    private data class Config(val style: VoiceStyle, val regionalKey: String?, val naturalKey: String?)
+    private val config = MutableStateFlow(Config(VoiceStyle.REGIONAL, null, null))
+
     private val _status = MutableStateFlow(phone.status.value)
     override val status: StateFlow<VoiceStatus> = _status
     override val voices: StateFlow<List<VoiceOption>> = phone.voices
@@ -27,39 +38,66 @@ class VoiceRouter(
         set(value) {
             field = value
             phone.onFinished = value
-            piper.onFinished = value
+            regional.onFinished = value
+            natural.onFinished = value
         }
 
     init {
-        combine(phone.status, piper.status, usePiper) { p, n, useN ->
-            when {
-                !useN -> p
-                n.ready -> n
-                // Regional voice not working: keep talking with the phone voice, and say why.
-                else -> p.copy(error = n.error ?: n.voiceDescription, voiceDescription = "Phone voice (regional voice not ready)")
+        combine(phone.status, regional.status, natural.status, config) { p, r, n, c ->
+            val base = when (liveFor(c, r, n)) {
+                natural -> n
+                regional -> r
+                else -> p
             }
-        }
-            .onEach { _status.value = it }
-            .launchIn(scope)
+            // Explain any downloaded voice that isn't working, so it's never silent and never a mystery.
+            val problem = listOfNotNull(
+                r.error.takeIf { c.regionalKey != null },
+                n.error.takeIf { c.naturalKey != null },
+            ).firstOrNull()
+            base.copy(error = base.error ?: problem)
+        }.onEach { _status.value = it }.launchIn(scope)
     }
 
-    private val current: VoiceProvider get() = if (usePiper.value && piper.status.value.ready) piper else phone
+    private fun liveFor(c: Config, r: VoiceStatus, n: VoiceStatus): VoiceProvider = when {
+        c.style == VoiceStyle.NATURAL && c.naturalKey != null && n.ready -> natural
+        c.regionalKey != null && r.ready -> regional
+        else -> phone
+    }
+
+    private val live: VoiceProvider get() = liveFor(config.value, regional.status.value, natural.status.value)
+
+    /** Called by the view model whenever settings change. */
+    fun configure(style: VoiceStyle, regionalKey: String?, naturalKey: String?, phoneVoice: String?) {
+        val rk = regionalKey?.takeIf { regional.isInstalled(it) }
+        val nk = naturalKey?.takeIf { style != VoiceStyle.REGIONAL && natural.isInstalled(it) }
+        config.value = Config(style, rk, nk)
+        rk?.let { regional.load(it) }
+        nk?.let { natural.load(it) }
+        phone.selectVoice(phoneVoice)
+    }
+
+    /** Pre-render jokes with the natural voice so they play instantly. */
+    fun prerender(lines: List<String>) {
+        if (config.value.naturalKey != null) natural.prerender(lines)
+    }
 
     override fun selectVoice(name: String?) {
-        if (name != null && name.startsWith("piper:") && piper.isInstalled(name)) {
-            if (!usePiper.value) phone.stop()
-            usePiper.value = true
-            piper.load(name)
+        if (name != null && name.startsWith("piper:") && regional.isInstalled(name)) {
+            configure(VoiceStyle.REGIONAL, name, null, null)
         } else {
-            if (usePiper.value) piper.stop()
-            usePiper.value = false
-            phone.selectVoice(name?.takeUnless { it.startsWith("piper:") })
+            configure(VoiceStyle.REGIONAL, null, null, name)
         }
     }
 
-    override fun setDelivery(pitch: Float, rate: Float) = current.setDelivery(pitch, rate)
-    override fun speak(text: String, utteranceId: String, interrupt: Boolean) = current.speak(text, utteranceId, interrupt)
-    override fun stop() = current.stop()
-    override fun isSpeaking(): Boolean = current.isSpeaking()
-    override fun shutdown() { phone.shutdown(); piper.shutdown() }
+    override fun speakParts(parts: List<String>, utteranceId: String, interrupt: Boolean, isJoke: Boolean) {
+        val c = config.value
+        if (isJoke && c.naturalKey != null && natural.status.value.ready && natural.playClips(parts, utteranceId, interrupt)) return
+        live.speak(parts.joinToString(" "), utteranceId, interrupt)
+    }
+
+    override fun setDelivery(pitch: Float, rate: Float) = live.setDelivery(pitch, rate)
+    override fun speak(text: String, utteranceId: String, interrupt: Boolean) = live.speak(text, utteranceId, interrupt)
+    override fun stop() { phone.stop(); regional.stop(); natural.stop() }
+    override fun isSpeaking(): Boolean = phone.isSpeaking() || regional.isSpeaking() || natural.isSpeaking()
+    override fun shutdown() { phone.shutdown(); regional.shutdown(); natural.shutdown() }
 }

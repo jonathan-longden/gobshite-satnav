@@ -10,12 +10,25 @@ import kotlin.random.Random
 class ComedyEngine(private val random: Random = Random.Default) {
     private val recent = ArrayDeque<String>()
 
-    fun line(
+    fun line(situation: Situation, personality: Personality, level: ComedyLevel, darkness: Int): String? =
+        lineParts(situation, personality, level, darkness)?.joinToString(" ")
+
+    /** Every line this personality could say at these settings (for pre-rendering). */
+    fun allLines(personality: Personality, level: ComedyLevel, darkness: Int): List<String> {
+        val generic = ComedyLibrary.lines.values.flatten()
+            .filter { it.level.rank <= level.rank && it.dark <= darkness }.map { it.text }
+        val own = personality.lines.values.flatten()
+            .filter { level.rank >= ComedyLevel.SWEARY.rank || !it.contains("bloody", ignoreCase = true) }
+        return (personality.openers + own + generic).distinct()
+    }
+
+    /** A line as [opener, joke] or [joke]. */
+    fun lineParts(
         situation: Situation,
         personality: Personality,
         level: ComedyLevel,
         darkness: Int,
-    ): String? {
+    ): List<String>? {
         val generic = ComedyLibrary.lines[situation].orEmpty()
             .filter { it.level.rank <= level.rank && it.dark <= darkness }
             .map { it.text }
@@ -24,15 +37,15 @@ class ComedyEngine(private val random: Random = Random.Default) {
             .filter { level.rank >= ComedyLevel.SWEARY.rank || !it.contains("bloody", ignoreCase = true) }
 
         val fresh = { list: List<String> -> list.filterNot { it in recent }.ifEmpty { list } }
-        val pick: String? = when {
-            own.isNotEmpty() && (generic.isEmpty() || random.nextFloat() < 0.6f) -> fresh(own).random(random)
+        val pick: List<String>? = when {
+            own.isNotEmpty() && (generic.isEmpty() || random.nextFloat() < 0.6f) -> listOf(fresh(own).random(random))
             generic.isNotEmpty() -> {
                 val base = fresh(generic).random(random)
-                if (random.nextFloat() < 0.5f) "${personality.openers.random(random)} $base" else base
+                if (random.nextFloat() < 0.5f) listOf(personality.openers.random(random), base) else listOf(base)
             }
             else -> null
         }
-        pick?.let {
+        pick?.last()?.let {
             recent.addLast(it)
             if (recent.size > 25) recent.removeFirst()
         }

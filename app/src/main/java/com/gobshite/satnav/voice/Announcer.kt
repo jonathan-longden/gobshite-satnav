@@ -24,7 +24,11 @@ class Announcer(private val provider: VoiceProvider) {
     private fun highestPending(): Priority? = synchronized(pending) { pending.values.maxOrNull() }
 
     /** Returns true if the line was accepted for speaking. */
-    fun say(text: String, priority: Priority, followUp: Boolean = false): Boolean {
+    fun say(text: String, priority: Priority, followUp: Boolean = false): Boolean =
+        sayParts(listOf(text), priority, followUp, isJoke = false)
+
+    fun sayParts(parts: List<String>, priority: Priority, followUp: Boolean = false, isJoke: Boolean = priority == Priority.COMEDY): Boolean {
+        val text = parts.joinToString(" ")
         if (!enabled || text.isBlank()) return false
         if (!provider.status.value.ready) return false
         val current = highestPending()
@@ -45,7 +49,7 @@ class Announcer(private val provider: VoiceProvider) {
         // Safety and navigation use a neutral, clear delivery; comedy gets the personality's.
         if (priority == Priority.COMEDY) provider.setDelivery(personality.pitch, personality.rate)
         else provider.setDelivery(1.0f, 1.0f)
-        provider.speak(text, id, interrupt)
+        provider.speakParts(parts, id, interrupt, isJoke)
         return true
     }
 

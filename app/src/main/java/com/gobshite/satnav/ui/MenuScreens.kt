@@ -60,6 +60,7 @@ import com.gobshite.satnav.voice.PiperVoiceInfo
 import com.gobshite.satnav.voice.PiperVoiceUi
 import com.gobshite.satnav.voice.VoiceOption
 import com.gobshite.satnav.voice.VoiceStatus
+import com.gobshite.satnav.voice.VoiceStyle
 import kotlin.math.roundToInt
 
 enum class Screen { DRIVE, MENU, NAVIGATE, FAVOURITES, RECENTS, VOICE, COMEDY, SPEED, MAP, ABOUT }
@@ -214,6 +215,7 @@ fun VoiceScreen(
     onChooseVoice: (String) -> Unit,
     onChoosePersonality: (Personality) -> Unit,
     onSetMatchVoice: (Boolean) -> Unit,
+    onSetVoiceStyle: (VoiceStyle) -> Unit,
     onDownload: (PiperVoiceInfo) -> Unit,
     onDelete: (PiperVoiceInfo) -> Unit,
     onBack: () -> Unit,
@@ -245,6 +247,29 @@ fun VoiceScreen(
         Note("Speaking with: ${voiceStatus.voiceDescription}")
         voiceStatus.error?.let { Text(it, color = GColors.Amber, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) }
 
+        SectionTitle("Voice style")
+        val natural = britishVoices.firstOrNull { it.info.id == PiperCatalogue.NATURAL_ID }
+        RadioList(
+            options = VoiceStyle.entries.toList(),
+            selected = settings.voiceStyle,
+            label = { it.label },
+            sub = { it.description },
+        ) { st -> onSetVoiceStyle(st) }
+        if (settings.voiceStyle != VoiceStyle.REGIONAL && natural != null && !natural.installed) {
+            val np = natural.progress
+            if (np != null) {
+                LinearProgressIndicator(progress = { np }, modifier = Modifier.fillMaxWidth(), color = GColors.Accent, trackColor = GColors.SurfaceHigh)
+                Note(if (np >= 0.95f) "Unpacking natural voices…" else "Downloading natural voices… ${(np * 100).roundToInt()}%")
+            } else {
+                NeonButton("Download natural voices (${natural.info.sizeMb} MB)", primary = true) { onDownload(natural.info) }
+                Note("Best on Wi-Fi. Until it's done, the regional voice is used.")
+            }
+            natural.error?.let { Text(it, color = GColors.Danger, fontSize = 13.sp) }
+        }
+        if (settings.voiceStyle != VoiceStyle.REGIONAL && natural?.installed == true) {
+            Note("Natural voice for this personality: ${settings.personality.naturalVoice.substringAfter('_').replaceFirstChar { it.uppercase() }}. Jokes are prepared in the background after you change personality — give it a minute or two.")
+        }
+
         SectionTitle("Personality")
         RadioList(
             options = Personality.entries.toList(),
@@ -268,7 +293,7 @@ fun VoiceScreen(
         )
         if (showMore) {
             if (usingPack) Note("Turn off \"Match voice to personality\" to use one of these for everyone.")
-            britishVoices.filter { it.info.id != PiperCatalogue.PACK_ID }.forEachIndexed { i, v ->
+            britishVoices.filter { it.info.id != PiperCatalogue.PACK_ID && it.info.id != PiperCatalogue.NATURAL_ID }.forEachIndexed { i, v ->
                 if (i > 0) Hairline()
                 val inUse = !usingPack && settings.voiceName == v.info.settingKey
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -379,11 +404,12 @@ fun AboutScreen(onBack: () -> Unit) {
             "Map data" to "© OpenStreetMap contributors, Open Database Licence (ODbL).",
             "Map tiles" to "OpenFreeMap © OpenMapTiles, data from OpenStreetMap.",
             "Speed limits & cameras" to "OpenStreetMap community data via the Overpass API. Not an official or complete camera list. Unknown limits show as '?' — never guessed.",
+            "Natural voices" to "Kokoro-82M by hexgrad (Apache 2.0), British voices George, Lewis, Emma and Isabella.",
             "Regional voices" to "Piper VCTK voice trained on the CSTR VCTK Corpus, University of Edinburgh (CC BY 4.0). Other voices: Piper models trained on OpenSLR 83 UK & Ireland dialect recordings (CC BY-SA 4.0) and University of Edinburgh recordings (CC BY 4.0). Speech engine: sherpa-onnx (Apache 2.0).",
             "Routing" to "OpenStreetMap data via the FOSSGIS Valhalla test server (max 1 request per second, no guarantee).",
             "Search" to "Postcodes: postcodes.io (contains OS data © Crown copyright and database right). Places: Photon by komoot (OpenStreetMap).",
             "Map engine" to "MapLibre Native (BSD licence).",
-            "Build" to "Version 0.5 — Stages 1–4. Roadworks, traffic, average-speed zones and hazard reports are not built yet.",
+            "Build" to "Version 0.7 — Stages 1–4. Roadworks, traffic, average-speed zones and hazard reports are not built yet.",
         )
         lines.forEachIndexed { i, (t, b) ->
             if (i > 0) Hairline()

@@ -14,7 +14,8 @@ import com.gobshite.satnav.roaddata.RoadDataRepository
 import com.gobshite.satnav.settings.SettingsRepository
 import com.gobshite.satnav.voice.AndroidTtsProvider
 import com.gobshite.satnav.voice.Announcer
-import com.gobshite.satnav.voice.PiperVoiceProvider
+import com.gobshite.satnav.voice.SherpaVoice
+import com.gobshite.satnav.voice.VoiceDownloads
 import com.gobshite.satnav.voice.VoiceProvider
 import com.gobshite.satnav.voice.VoiceRouter
 import org.maplibre.android.MapLibre
@@ -29,7 +30,9 @@ class GobshiteApp : Application() {
         private set
     lateinit var voice: VoiceProvider
         private set
-    lateinit var piper: PiperVoiceProvider
+    lateinit var downloads: VoiceDownloads
+        private set
+    lateinit var router: VoiceRouter
         private set
     lateinit var announcer: Announcer
         private set
@@ -47,8 +50,14 @@ class GobshiteApp : Application() {
         settingsRepository = SettingsRepository(this)
         locationRepository = LocationRepository(this)
         roadDataRepository = RoadDataRepository()
-        piper = PiperVoiceProvider(this, appScope)
-        voice = VoiceRouter(AndroidTtsProvider(this), piper, appScope)
+        downloads = VoiceDownloads(this, appScope)
+        router = VoiceRouter(
+            AndroidTtsProvider(this),
+            SherpaVoice(this, downloads, "regional"),
+            SherpaVoice(this, downloads, "natural"),
+            appScope,
+        )
+        voice = router
         announcer = Announcer(voice)
         places = PlacesRepository(this)
         navigation = NavigationManager(this, appScope, ValhallaClient(), places, announcer)

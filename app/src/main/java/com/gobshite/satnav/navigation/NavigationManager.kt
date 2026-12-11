@@ -54,6 +54,9 @@ class NavigationManager(
     private val _state = MutableStateFlow<NavState>(NavState.Idle)
     val state: StateFlow<NavState> = _state.asStateFlow()
 
+    /** Extra seconds of warning before turns (slow natural voice needs time to speak). */
+    @Volatile var extraLeadS: Double = 0.0
+
     /** Set by the view model so missed-turn / arrival quips go through its joke throttle. */
     var onJoke: ((Situation) -> Unit)? = null
 
@@ -141,8 +144,8 @@ class NavigationManager(
         val m = p.next ?: return
         val done = announced.getOrPut(idx) { mutableSetOf() }
         val d = p.distanceToNextM
-        val nowDist = maxOf(speedMs * 5.0, 35.0)
-        val nearDist = maxOf(speedMs * 15.0, 160.0)
+        val nowDist = maxOf(speedMs * (5.0 + extraLeadS), 35.0 + extraLeadS * 8)
+        val nearDist = maxOf(speedMs * (15.0 + extraLeadS), 160.0 + extraLeadS * 10)
         val farDist = if (speedMs > 20.0) 1_700.0 else 0.0
         val alert = m.alertInstruction ?: m.instruction
 
