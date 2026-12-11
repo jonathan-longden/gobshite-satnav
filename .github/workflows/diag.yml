@@ -6,17 +6,18 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: Test Overpass servers
+      - name: Inspect sherpa-onnx release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          Q='[out:json][timeout:25];(way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$"](52.980,-1.149,53.004,-1.109);node["highway"="speed_camera"](52.980,-1.149,53.004,-1.109););out body geom;'
-          for U in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter https://overpass.kumi.systems/api/interpreter; do
-            echo "=== $U"
-            curl -s -o out.json -w "HTTP %{http_code} time %{time_total}s size %{size_download}\n" -A "GobshiteSatNav/0.4 (Android; development build)" --max-time 60 --data-urlencode "data=$Q" "$U"
-            head -c 300 out.json; echo
-            python3 -c "import json;d=json.load(open('out.json'));e=d.get('elements',[]);print('elements',len(e),'with maxspeed',sum(1 for x in e if 'maxspeed' in x.get('tags',{})),'cameras',sum(1 for x in e if x['type']=='node'))" || true
-          done
-      - name: Test routing and search
+          gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '.tag_name, (.assets[] | select(.name|test("aar$|android";"i")) | "\(.name) \(.size) \(.browser_download_url)")' | head -20
+          echo "--- en_GB tts models"
+          gh api repos/k2-fsa/sherpa-onnx/releases/tags/tts-models --paginate --jq '.assets[] | select(.name|test("en_GB")) | "\(.name) \(.size) \(.browser_download_url)"'
+          URL=$(gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '.assets[] | select(.name|test("\\.aar$")) | .browser_download_url' | head -1)
+          echo "AAR=$URL"
+          curl -sL -o s.aar "$URL" && mkdir aar && cd aar && unzip -q ../s.aar && ls -R | head -40
+          unzip -l classes.jar | grep -i -E "tts|OfflineTts" | head -40
+          mkdir cls && cd cls && unzip -q ../classes.jar && for c in com/k2fsa/sherpa/onnx/OfflineTts com/k2fsa/sherpa/onnx/OfflineTtsConfig com/k2fsa/sherpa/onnx/OfflineTtsModelConfig com/k2fsa/sherpa/onnx/OfflineTtsVitsModelConfig com/k2fsa/sherpa/onnx/GeneratedAudio; do javap -cp . $c 2>&1 | head -40; done
+      - name: Inspect northern english model
         run: |
-          curl -s -w "\nHTTP %{http_code}\n" -A "GobshiteSatNav/0.4" -H "Content-Type: application/json" -d '{"locations":[{"lat":52.9925,"lon":-1.129},{"lat":52.9536,"lon":-1.1505}],"costing":"auto","units":"miles","alternates":2,"directions_options":{"units":"miles","language":"en-GB"}}' https://valhalla1.openstreetmap.de/route | head -c 600; echo
-          curl -s -w "\nHTTP %{http_code}\n" -A "GobshiteSatNav/0.4" "https://photon.komoot.io/api/?q=Arnold%20Leisure%20Centre&limit=2&lang=en&bbox=-8.7,49.8,1.8,60.9" | head -c 400; echo
-          curl -s -w "\nHTTP %{http_code}\n" "https://api.postcodes.io/postcodes/NG5%206AB" | head -c 300
+          curl -sL -o m.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_GB-northern_english_male-medium.tar.bz2 && tar tjf m.tar.bz2 | head -20; ls -la m.tar.bz2
