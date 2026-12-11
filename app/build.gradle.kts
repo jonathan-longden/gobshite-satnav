@@ -16,6 +16,17 @@ android {
         versionName = "0.4.0-stage4"
     }
 
+    // TEST-ONLY signing key, so every CI build can install over the previous one.
+    // A separate, private upload key will be created for the Google Play release (Stage 9).
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("test-signing.keystore")
+            storePassword = "gobshite-test"
+            keyAlias = "gobshite-test"
+            keyPassword = "gobshite-test"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
