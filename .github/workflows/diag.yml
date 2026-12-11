@@ -10,10 +10,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '.tag_name, (.assets[] | select(.name|test("aar$|android";"i")) | "\(.name) \(.size) \(.browser_download_url)")' | head -20
-          echo "--- en_GB tts models"
-          gh api repos/k2-fsa/sherpa-onnx/releases/tags/tts-models --paginate --jq '.assets[] | select(.name|test("en_GB")) | "\(.name) \(.size) \(.browser_download_url)"'
-          URL=$(gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '.assets[] | select(.name|test("\\.aar$")) | .browser_download_url' | head -1)
+          gh api "repos/k2-fsa/sherpa-onnx/releases?per_page=15" --jq '.[] | .tag_name' | tr '\n' ' '; echo
+          gh api repos/k2-fsa/sherpa-onnx/releases/tags/v1.13.6 --jq '.assets[] | select(.name|test("aar$|android";"i")) | "\(.name) \(.size) \(.browser_download_url)"' | head -20
+          URL=$(gh api repos/k2-fsa/sherpa-onnx/releases/tags/v1.13.6 --jq '.assets[] | select(.name|test("\\.aar$")) | .browser_download_url' | head -1)
           echo "AAR=$URL"
           curl -sL -o s.aar "$URL" && mkdir aar && cd aar && unzip -q ../s.aar && ls -R | head -40
           unzip -l classes.jar | grep -i -E "tts|OfflineTts" | head -40
