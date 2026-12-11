@@ -23,6 +23,12 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Fetch speech engine library (sherpa-onnx, Apache 2.0)
+        run: |
+          mkdir -p app/libs
+          curl -sSfL -o app/libs/sherpa-onnx-1.13.6.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.6/sherpa-onnx-1.13.6.aar
+          ls -la app/libs
+
       - name: Build debug APK
         # Maven Central sometimes rate-limits shared CI machines (HTTP 429), so retry.
         run: |

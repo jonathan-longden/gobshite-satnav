@@ -201,13 +201,30 @@ fun MapLibreMap(
         val m = map ?: return@LaunchedEffect
         if (style == null || !m.locationComponent.isLocationComponentActivated) return@LaunchedEffect
         val lc = m.locationComponent
+        // Stop any running overview animation, otherwise it cancels tracking and the map stays zoomed out.
+        m.cancelTransitions()
+        fun snapTo(zoom: Double, tilt: Double) {
+            val loc = location ?: return
+            m.moveCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    org.maplibre.android.camera.CameraPosition.Builder()
+                        .target(LatLng(loc.latitude, loc.longitude))
+                        .zoom(zoom)
+                        .tilt(tilt)
+                        .bearing(if (tilt > 0 && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing)
+                        .build()
+                )
+            )
+        }
         when (cameraMode) {
             MapCameraMode.FOLLOW -> {
+                snapTo(16.5, 0.0)
                 lc.cameraMode = CameraMode.TRACKING_GPS
                 lc.zoomWhileTracking(16.5)
                 lc.tiltWhileTracking(0.0)
             }
             MapCameraMode.NAVIGATE -> {
+                snapTo(17.0, 45.0)
                 lc.cameraMode = CameraMode.TRACKING_GPS
                 lc.zoomWhileTracking(17.0)
                 lc.tiltWhileTracking(45.0)

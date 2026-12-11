@@ -14,7 +14,9 @@ import com.gobshite.satnav.roaddata.RoadDataRepository
 import com.gobshite.satnav.settings.SettingsRepository
 import com.gobshite.satnav.voice.AndroidTtsProvider
 import com.gobshite.satnav.voice.Announcer
+import com.gobshite.satnav.voice.PiperVoiceProvider
 import com.gobshite.satnav.voice.VoiceProvider
+import com.gobshite.satnav.voice.VoiceRouter
 import org.maplibre.android.MapLibre
 
 /** Simple manual dependency container. */
@@ -26,6 +28,8 @@ class GobshiteApp : Application() {
     lateinit var roadDataRepository: RoadDataRepository
         private set
     lateinit var voice: VoiceProvider
+        private set
+    lateinit var piper: PiperVoiceProvider
         private set
     lateinit var announcer: Announcer
         private set
@@ -43,7 +47,8 @@ class GobshiteApp : Application() {
         settingsRepository = SettingsRepository(this)
         locationRepository = LocationRepository(this)
         roadDataRepository = RoadDataRepository()
-        voice = AndroidTtsProvider(this)
+        piper = PiperVoiceProvider(this, appScope)
+        voice = VoiceRouter(AndroidTtsProvider(this), piper, appScope)
         announcer = Announcer(voice)
         places = PlacesRepository(this)
         navigation = NavigationManager(this, appScope, ValhallaClient(), places, announcer)

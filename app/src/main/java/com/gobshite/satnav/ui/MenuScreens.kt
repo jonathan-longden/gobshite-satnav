@@ -46,7 +46,10 @@ import com.gobshite.satnav.settings.AppSettings
 import com.gobshite.satnav.settings.NightMode
 import com.gobshite.satnav.ui.theme.GColors
 import com.gobshite.satnav.voice.Personality
+import com.gobshite.satnav.voice.PiperVoiceInfo
+import com.gobshite.satnav.voice.PiperVoiceUi
 import com.gobshite.satnav.voice.VoiceOption
+import androidx.compose.material3.LinearProgressIndicator
 import com.gobshite.satnav.voice.VoiceStatus
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
@@ -120,7 +123,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun <T> RadioList(options: List<T>, selected: T, label: (T) -> String, sub: (T) -> String? = { null }, onSelect: (T) -> Unit) {
+private fun <T> RadioList(options: List<T>, selected: T?, label: (T) -> String, sub: (T) -> String? = { null }, onSelect: (T) -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(16.dp)).background(GColors.Surface)) {
         options.forEachIndexed { i, opt ->
             if (i > 0) HorizontalDivider(color = GColors.Background)
@@ -155,6 +158,15 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChan
 }
 
 @Composable
+private fun SmallButton(text: String, primary: Boolean = true, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, modifier = Modifier.heightIn(min = 48.dp),
+        colors = if (primary) ButtonDefaults.buttonColors(containerColor = GColors.Accent, contentColor = Color.Black)
+        else ButtonDefaults.buttonColors(containerColor = GColors.SurfaceHigh, contentColor = Color.White),
+    ) { Text(text, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
 private fun BigButton(text: String, onClick: () -> Unit) {
     Button(
         onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
@@ -167,8 +179,12 @@ fun VoiceScreen(
     settings: AppSettings,
     voiceStatus: VoiceStatus,
     voices: List<VoiceOption>,
+    britishVoices: List<PiperVoiceUi>,
     onChange: ((AppSettings) -> AppSettings) -> Unit,
     onTest: () -> Unit,
+    onChooseVoice: (String) -> Unit,
+    onDownload: (PiperVoiceInfo) -> Unit,
+    onDelete: (PiperVoiceInfo) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -190,18 +206,53 @@ fun VoiceScreen(
             sub = { it.tagline },
         ) { p -> onChange { it.copy(personality = p) } }
 
-        SectionTitle("Voice")
-        voiceStatus.error?.let { Text(it, color = GColors.Accent, fontSize = 13.sp) }
-        if (voices.isNotEmpty()) {
-            val auto = VoiceOption("", "Automatic — most natural available", natural = true, needsInternet = false)
-            RadioList(
-                options = listOf(auto) + voices,
-                selected = (listOf(auto) + voices).firstOrNull { it.name == settings.voiceName } ?: auto,
-                label = { it.label },
-            ) { v ->
-                onChange { it.copy(voiceName = v.name) }
-                onTest()
+        SectionTitle("British voices (recommended)")
+        Text(
+            "Neural voices recorded from real British speakers. Free, one-off download, then they work offline.",
+            color = GColors.TextDim, fontSize = 13.sp,
+        )
+        britishVoices.forEach { v ->
+            val inUse = settings.voiceName == v.info.settingKey
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(if (inUse) GColors.SurfaceHigh else GColors.Surface)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(v.info.title, style = MaterialTheme.typography.titleMedium)
+                        Text(v.info.description, color = GColors.TextDim, fontSize = 13.sp)
+                    }
+                    if (inUse) Text("IN USE", color = GColors.Ok, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                }
+                when {
+                    v.progress != null -> {
+                        LinearProgressIndicator(progress = { v.progress }, modifier = Modifier.fillMaxWidth(), color = GColors.Accent)
+                        Text(if (v.progress >= 0.95f) "Unpacking…" else "Downloading… ${(v.progress * 100).roundToInt()}%", color = GColors.TextDim, fontSize = 13.sp)
+                    }
+                    !v.installed -> SmallButton("Download (${v.info.sizeMb} MB)") { onDownload(v.info) }
+                    else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!inUse) SmallButton("Use this voice") { onChooseVoice(v.info.settingKey) }
+                        else SmallButton("Play sample") { onTest() }
+                        SmallButton("Delete", primary = false) { onDelete(v.info) }
+                    }
+                }
+                v.error?.let { Text(it, color = GColors.Danger, fontSize = 13.sp) }
+                Text(v.info.licence, color = GColors.TextDim, fontSize = 11.sp)
             }
+        }
+
+        SectionTitle("Phone voices")
+        voiceStatus.error?.takeIf { !settings.voiceName.startsWith("piper:") }?.let { Text(it, color = GColors.Accent, fontSize = 13.sp) }
+        if (voices.isNotEmpty()) {
+            val auto = VoiceOption("", "Automatic — phone's best voice", natural = true, needsInternet = false)
+            val all = listOf(auto) + voices
+            RadioList(
+                options = all,
+                selected = all.firstOrNull { it.name == settings.voiceName } ?: if (settings.voiceName.startsWith("piper:")) null else auto,
+                label = { it.label },
+            ) { v -> onChooseVoice(v.name) }
         }
         BigButton("Phone's speech settings") {
             runCatching {
@@ -209,8 +260,7 @@ fun VoiceScreen(
             }
         }
         Text(
-            "Tip: \"Speech Services by Google\" with English (UK) voice data gives the most natural free voice. " +
-                "Studio-quality neural voices are possible later through a paid voice service.",
+            "Phone voices are generic. If one sounds robotic, use a British voice above.",
             color = GColors.TextDim, fontSize = 13.sp,
         )
     }
@@ -289,7 +339,7 @@ fun AboutScreen(onBack: () -> Unit) {
             "Map data" to "© OpenStreetMap contributors, available under the Open Database Licence (ODbL).",
             "Map tiles" to "OpenFreeMap © OpenMapTiles, data from OpenStreetMap.",
             "Speed limits & cameras" to "OpenStreetMap community data via the Overpass API. Not an official or complete camera list. Unknown limits are shown as '?' — never guessed.",
-            "Voice" to "Your phone's built-in text-to-speech. Personalities are script styles, not authentic regional accents.",
+            "Voice" to "British voices: Piper neural voices (OpenSLR 83 UK & Ireland dialect recordings, CC BY-SA 4.0; University of Edinburgh recordings, CC BY 4.0) run with sherpa-onnx (Apache 2.0). Or your phone's own text-to-speech. Personalities change wording, not accent.",
             "Map engine" to "MapLibre Native (BSD licence).",
             "Routing" to "OpenStreetMap data via the FOSSGIS Valhalla test server (max 1 request per second, no guarantee).",
             "Search" to "Postcodes: postcodes.io (Contains OS data © Crown copyright and database right). Places: Photon by komoot (OpenStreetMap).",

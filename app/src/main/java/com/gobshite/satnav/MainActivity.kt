@@ -87,6 +87,7 @@ private fun AppContent(vm: DriveViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val voiceStatus by vm.voiceStatus.collectAsStateWithLifecycle()
     val voices by vm.voices.collectAsStateWithLifecycle()
+    val britishVoices by vm.britishVoices.collectAsStateWithLifecycle()
     val nav by vm.nav.collectAsStateWithLifecycle()
     val search by vm.search.collectAsStateWithLifecycle()
     val favourites by vm.favourites.collectAsStateWithLifecycle()
@@ -138,7 +139,10 @@ private fun AppContent(vm: DriveViewModel) {
                 "Recent journeys", "No journeys yet.",
                 recents, favourites, pick, vm::toggleFavourite, toMenu, onRemove = vm::removeRecent,
             )
-            Screen.VOICE -> VoiceScreen(settings, voiceStatus, voices, vm::updateSettings, { vm.testLine() }, toMenu)
+            Screen.VOICE -> VoiceScreen(
+                settings, voiceStatus, voices, britishVoices, vm::updateSettings, { vm.testLine() },
+                vm::chooseVoice, vm::downloadVoice, vm::deleteVoice, toMenu,
+            )
             Screen.COMEDY -> ComedyScreen(settings, vm::updateSettings, { vm.testLine(it) }, toMenu)
             Screen.SPEED -> SpeedScreen(settings, vm::updateSettings, toMenu)
             Screen.MAP -> MapSettingsScreen(settings, vm::updateSettings, toMenu)

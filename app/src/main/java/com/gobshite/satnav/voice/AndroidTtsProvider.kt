@@ -43,6 +43,12 @@ class AndroidTtsProvider(context: Context) : VoiceProvider {
             }
             val engine = tts ?: return@TextToSpeech
             engine.setLanguage(Locale.UK)
+            engine.setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
             engineName = runCatching { engine.defaultEngine }.getOrNull().orEmpty()
             ukVoices = runCatching {
                 engine.voices.orEmpty()

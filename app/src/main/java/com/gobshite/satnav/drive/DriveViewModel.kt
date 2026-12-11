@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -60,6 +61,25 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
 
     val voiceStatus: StateFlow<VoiceStatus> = app.voice.status
     val voices: StateFlow<List<com.gobshite.satnav.voice.VoiceOption>> = app.voice.voices
+    val britishVoices: StateFlow<List<com.gobshite.satnav.voice.PiperVoiceUi>> = app.piper.catalogue
+
+    /** Switch voice immediately (not after the settings write) and play a sample once it's ready. */
+    fun chooseVoice(key: String) {
+        app.voice.selectVoice(key.ifBlank { null })
+        updateSettings { it.copy(voiceName = key) }
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(300)
+            kotlinx.coroutines.withTimeoutOrNull(8_000) { app.voice.status.first { it.ready } }
+            testLine()
+        }
+    }
+
+    fun downloadVoice(v: com.gobshite.satnav.voice.PiperVoiceInfo) = app.piper.download(v)
+
+    fun deleteVoice(v: com.gobshite.satnav.voice.PiperVoiceInfo) {
+        if (settings.value.voiceName == v.settingKey) chooseVoice("")
+        app.piper.delete(v)
+    }
 
     private val _state = MutableStateFlow(DriveUiState())
     val state: StateFlow<DriveUiState> = _state.asStateFlow()

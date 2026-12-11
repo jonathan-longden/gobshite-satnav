@@ -12,8 +12,10 @@ android {
         applicationId = "com.gobshite.satnav"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.5.0"
+        // Real phones only (keeps the APK smaller): 64-bit and 32-bit ARM.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // TEST-ONLY signing key, so every CI build can install over the previous one.
@@ -44,6 +46,9 @@ android {
     buildFeatures {
         compose = true
     }
+    packaging {
+        resources { excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES") }
+    }
 }
 
 dependencies {
@@ -69,4 +74,10 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk:11.8.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // On-device neural speech (Apache 2.0). The AAR is downloaded by CI from the
+    // k2-fsa/sherpa-onnx GitHub release (see .github/workflows/build-apk.yml).
+    implementation(files("libs/sherpa-onnx-1.13.6.aar"))
+    // Unpacking downloaded voice files (.tar.bz2).
+    implementation("org.apache.commons:commons-compress:1.27.1")
 }
