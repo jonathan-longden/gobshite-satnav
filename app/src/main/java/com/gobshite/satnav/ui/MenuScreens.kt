@@ -49,7 +49,7 @@ import com.gobshite.satnav.voice.Personality
 import com.gobshite.satnav.voice.VoiceStatus
 import kotlin.math.roundToInt
 
-enum class Screen { DRIVE, MENU, VOICE, COMEDY, SPEED, MAP, ABOUT }
+enum class Screen { DRIVE, MENU, NAVIGATE, FAVOURITES, RECENTS, VOICE, COMEDY, SPEED, MAP, ABOUT }
 
 @Composable
 fun ScreenScaffold(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
@@ -77,14 +77,14 @@ private data class MenuItem(val number: Int, val title: String, val subtitle: St
 @Composable
 fun MainMenu(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val items = listOf(
-        MenuItem(1, "Navigate", "Search & turn-by-turn — coming in Stage 4", null),
+        MenuItem(1, "Navigate", "Postcode or place, turn-by-turn", Screen.NAVIGATE),
         MenuItem(2, "Choose your voice", "12 personalities", Screen.VOICE),
         MenuItem(3, "Comedy settings", "Filth level, darkness, frequency", Screen.COMEDY),
         MenuItem(4, "Speed settings", "Warnings, tolerance, cameras", Screen.SPEED),
         MenuItem(5, "Map settings", "Day / night", Screen.MAP),
         MenuItem(6, "Report a hazard", "Coming in Stage 5", null),
-        MenuItem(7, "Favourites", "Coming in Stage 4", null),
-        MenuItem(8, "Recent journeys", "Coming in Stage 4", null),
+        MenuItem(7, "Favourites", "Your starred places", Screen.FAVOURITES),
+        MenuItem(8, "Recent journeys", "Where you've been lately", Screen.RECENTS),
         MenuItem(9, "About & data sources", "Licences, attributions, limitations", Screen.ABOUT),
     )
     ScreenScaffold("Menu", onBack) {
@@ -268,7 +268,9 @@ fun AboutScreen(onBack: () -> Unit) {
             "Speed limits & cameras" to "OpenStreetMap community data via the Overpass API. Not an official or complete camera list. Unknown limits are shown as '?' — never guessed.",
             "Voice" to "Your phone's built-in text-to-speech. Personalities are script styles, not authentic regional accents.",
             "Map engine" to "MapLibre Native (BSD licence).",
-            "Build" to "Version 0.3 — Stages 1–3. Routing, roadworks, traffic and hazard reports are not built yet.",
+            "Routing" to "OpenStreetMap data via the FOSSGIS Valhalla test server (max 1 request per second, no guarantee).",
+            "Search" to "Postcodes: postcodes.io (Contains OS data © Crown copyright and database right). Places: Photon by komoot (OpenStreetMap).",
+            "Build" to "Version 0.4 — Stages 1–4. Roadworks, traffic, average-speed zones and hazard reports are not built yet.",
         )
         lines.forEach { (t, b) ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(GColors.Surface).padding(14.dp)) {

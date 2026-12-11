@@ -34,7 +34,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.os.Build
 import com.gobshite.satnav.drive.DriveViewModel
+import com.gobshite.satnav.navigation.NavState
+import com.gobshite.satnav.search.Place
+import com.gobshite.satnav.ui.NavigateScreen
+import com.gobshite.satnav.ui.PlaceListScreen
 import com.gobshite.satnav.ui.AboutScreen
 import com.gobshite.satnav.ui.ComedyScreen
 import com.gobshite.satnav.ui.DriveScreen
@@ -81,19 +86,56 @@ private fun AppContent(vm: DriveViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val voiceStatus by vm.voiceStatus.collectAsStateWithLifecycle()
+    val nav by vm.nav.collectAsStateWithLifecycle()
+    val search by vm.search.collectAsStateWithLifecycle()
+    val favourites by vm.favourites.collectAsStateWithLifecycle()
+    val recents by vm.recents.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf(Screen.DRIVE) }
 
-    BackHandler(enabled = screen != Screen.DRIVE) {
-        screen = if (screen == Screen.MENU) Screen.DRIVE else Screen.MENU
+    // Android 13+: the ongoing "navigating" notification needs permission. Navigation works either way.
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val startNav = {
+        if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        vm.startNavigation()
+    }
+
+    BackHandler(enabled = screen != Screen.DRIVE || nav is NavState.Previewing) {
+        screen = when {
+            screen == Screen.DRIVE -> { vm.endNavigation(); Screen.DRIVE }
+            screen == Screen.MENU -> Screen.DRIVE
+            else -> Screen.MENU
+        }
     }
     val toMenu = { screen = Screen.MENU }
+    val pick: (Place) -> Unit = { place ->
+        vm.previewRoute(place)
+        vm.clearSearch()
+        screen = Screen.DRIVE
+    }
 
     Box(Modifier.fillMaxSize()) {
         // The drive screen (and its map) stays alive underneath every other screen.
-        DriveScreen(state, settings, onOpenMenu = toMenu)
+        DriveScreen(
+            state = state, settings = settings, nav = nav, favourites = favourites,
+            onOpenMenu = toMenu,
+            onSelectRoute = vm::selectRoute,
+            onStart = startNav,
+            onEnd = vm::endNavigation,
+            onSetAvoid = vm::setAvoid,
+            onToggleFavourite = vm::toggleFavourite,
+        )
         when (screen) {
             Screen.DRIVE -> Unit
             Screen.MENU -> MainMenu(onBack = { screen = Screen.DRIVE }, onOpen = { screen = it })
+            Screen.NAVIGATE -> NavigateScreen(search, favourites, recents, vm::runSearch, pick, vm::toggleFavourite, toMenu)
+            Screen.FAVOURITES -> PlaceListScreen(
+                "Favourites", "No favourites yet. Tap the star on any place to add it.",
+                favourites, favourites, pick, vm::toggleFavourite, toMenu,
+            )
+            Screen.RECENTS -> PlaceListScreen(
+                "Recent journeys", "No journeys yet.",
+                recents, favourites, pick, vm::toggleFavourite, toMenu, onRemove = vm::removeRecent,
+            )
             Screen.VOICE -> VoiceScreen(settings, voiceStatus, vm::updateSettings, { vm.testLine() }, toMenu)
             Screen.COMEDY -> ComedyScreen(settings, vm::updateSettings, { vm.testLine(it) }, toMenu)
             Screen.SPEED -> SpeedScreen(settings, vm::updateSettings, toMenu)

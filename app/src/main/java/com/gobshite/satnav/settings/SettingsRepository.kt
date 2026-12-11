@@ -27,6 +27,8 @@ data class AppSettings(
     val limitChangeAlerts: Boolean = true,
     val cameraAlerts: Boolean = true,
     val nightMode: NightMode = NightMode.AUTO,
+    val avoidMotorways: Boolean = false,
+    val avoidTolls: Boolean = false,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -43,6 +45,8 @@ class SettingsRepository(private val context: Context) {
         val limitChange = booleanPreferencesKey("limit_change_alerts")
         val cameraAlerts = booleanPreferencesKey("camera_alerts")
         val nightMode = stringPreferencesKey("night_mode")
+        val avoidMotorways = booleanPreferencesKey("avoid_motorways")
+        val avoidTolls = booleanPreferencesKey("avoid_tolls")
     }
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -61,6 +65,8 @@ class SettingsRepository(private val context: Context) {
             limitChangeAlerts = p[Keys.limitChange] ?: d.limitChangeAlerts,
             cameraAlerts = p[Keys.cameraAlerts] ?: d.cameraAlerts,
             nightMode = enumOr(p[Keys.nightMode], d.nightMode),
+            avoidMotorways = p[Keys.avoidMotorways] ?: d.avoidMotorways,
+            avoidTolls = p[Keys.avoidTolls] ?: d.avoidTolls,
         )
     }
 
@@ -76,6 +82,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.limitChange] = newSettings.limitChangeAlerts
             p[Keys.cameraAlerts] = newSettings.cameraAlerts
             p[Keys.nightMode] = newSettings.nightMode.name
+            p[Keys.avoidMotorways] = newSettings.avoidMotorways
+            p[Keys.avoidTolls] = newSettings.avoidTolls
         }
     }
 }

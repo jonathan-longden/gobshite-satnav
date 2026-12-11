@@ -3,6 +3,13 @@ package com.gobshite.satnav
 import android.app.Application
 import com.gobshite.satnav.comedy.ComedyEngine
 import com.gobshite.satnav.location.LocationRepository
+import com.gobshite.satnav.navigation.NavigationManager
+import com.gobshite.satnav.routing.ValhallaClient
+import com.gobshite.satnav.search.PlacesRepository
+import com.gobshite.satnav.search.SearchClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import com.gobshite.satnav.roaddata.RoadDataRepository
 import com.gobshite.satnav.settings.SettingsRepository
 import com.gobshite.satnav.voice.AndroidTtsProvider
@@ -23,6 +30,12 @@ class GobshiteApp : Application() {
     lateinit var announcer: Announcer
         private set
     val comedy = ComedyEngine()
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val searchClient = SearchClient()
+    lateinit var places: PlacesRepository
+        private set
+    lateinit var navigation: NavigationManager
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -32,5 +45,7 @@ class GobshiteApp : Application() {
         roadDataRepository = RoadDataRepository()
         voice = AndroidTtsProvider(this)
         announcer = Announcer(voice)
+        places = PlacesRepository(this)
+        navigation = NavigationManager(this, appScope, ValhallaClient(), places, announcer)
     }
 }

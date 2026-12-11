@@ -1,6 +1,6 @@
 # Gobshite Sat Nav — status tracker
 
-_Last updated: 11 Dec 2026 — version 0.3.0 (Stages 1–3)_
+_Last updated: 11 Dec 2026 — version 0.4.0 (Stages 1–4)_
 
 ## Completed
 - **Stage 1** — research, architecture, providers, costs (see the Stage 1 doc).
@@ -23,9 +23,21 @@ _Last updated: 11 Dec 2026 — version 0.3.0 (Stages 1–3)_
   - Portrait and landscape layouts.
   - GitHub Actions workflow builds the APK and attaches it to a release.
 
+- **Stage 4**
+  - Destination search: UK postcodes (postcodes.io) and places/addresses (Photon, OpenStreetMap).
+  - Car routing via Valhalla (FOSSGIS test server), up to 3 alternative routes on a preview screen.
+  - Avoid motorways / avoid tolls (remembered).
+  - Turn-by-turn: big turn panel (arrow, distance, instruction), British spoken distances
+    ("In 300 yards…", "In half a mile…"), early warning at ~1 mile on fast roads.
+  - Off-route detection and automatic recalculation (+ missed-turn quip).
+  - ETA, remaining time and distance; arrival detection + arrival quip.
+  - Heading-up tilted driving camera; overview camera for route preview.
+  - Favourites (star any place) and recent journeys, stored on the phone.
+  - Foreground service keeps navigation and voice running with the screen off.
+
 ## Outstanding
-- Stage 4: postcode/place search, routing, turn-by-turn, reroute, ETA, distance, alternatives,
-  avoid motorways/tolls, favourites, recent journeys, background foreground-service.
+- Hands-free voice commands (e.g. "Hey, take me home") — not started.
+- Lane guidance and junction views — not available from current data.
 - Stage 5: average-speed zones, roadworks (Street Manager), closures (National Highways), traffic,
   hazard & police reports backend.
 - Stage 6–7: more lines per personality, journey-length commentary, optional premium voice provider.
@@ -37,5 +49,8 @@ _Last updated: 11 Dec 2026 — version 0.3.0 (Stages 1–3)_
 - OSM limits and cameras are community data — incomplete in places; mobile cameras not covered.
 - Public Overpass API is fair-use: fine for testing, must be replaced before public launch.
 - Speed is GPS speed; can differ slightly from the car's speedo.
-- Warnings only work while the app is on screen (no background service until Stage 4).
+- Speed/camera warnings run in the background only while a route is active.
+- Routing and search use free public test servers (fair use, no uptime guarantee). Must move to
+  our own Valhalla/Photon before Play launch. Northern Ireland postcodes need a commercial licence.
+- "Avoid motorways/tolls" is a strong preference, not an absolute ban, where no other route exists.
 - Personalities are wording styles on a standard UK voice, not real regional accents.

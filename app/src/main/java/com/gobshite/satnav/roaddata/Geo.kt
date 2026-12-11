@@ -3,6 +3,7 @@ package com.gobshite.satnav.roaddata
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -58,5 +59,45 @@ object Geo {
         return dist to bearing
     }
 
+    /** Distance from point to segment A-B and the fraction t (0..1) along A-B of the closest point. */
+    fun projectOnSegment(p: LatLon, a: LatLon, b: LatLon): Pair<Double, Double> {
+        val mPerDegLat = 111_320.0
+        val mPerDegLon = 111_320.0 * cos(Math.toRadians(p.lat))
+        val ax = (a.lon - p.lon) * mPerDegLon
+        val ay = (a.lat - p.lat) * mPerDegLat
+        val bx = (b.lon - p.lon) * mPerDegLon
+        val by = (b.lat - p.lat) * mPerDegLat
+        val dx = bx - ax
+        val dy = by - ay
+        val len2 = dx * dx + dy * dy
+        val t = if (len2 == 0.0) 0.0 else ((-ax * dx - ay * dy) / len2).coerceIn(0.0, 1.0)
+        val cx = ax + t * dx
+        val cy = ay + t * dy
+        return sqrt(cx * cx + cy * cy) to t
+    }
+
     fun metresToYards(m: Double): Double = m * 1.0936133
+
+    /** British sat-nav style distance: yards up to a quarter mile, then miles. */
+    fun spokenDistance(m: Double): String {
+        val miles = m / 1609.344
+        return when {
+            miles < 0.25 -> "${((metresToYards(m) / 50).roundToInt() * 50).coerceAtLeast(50)} yards"
+            miles < 0.4 -> "a quarter of a mile"
+            miles < 0.65 -> "half a mile"
+            miles < 0.9 -> "three quarters of a mile"
+            miles < 1.5 -> "1 mile"
+            else -> "${miles.roundToInt()} miles"
+        }
+    }
+
+    /** Short on-screen distance, e.g. "300 yd" or "2.4 mi". */
+    fun shortDistance(m: Double): String {
+        val miles = m / 1609.344
+        return when {
+            miles < 0.25 -> "${((metresToYards(m) / 10).roundToInt() * 10)} yd"
+            miles < 10 -> String.format(java.util.Locale.UK, "%.1f mi", miles)
+            else -> "${miles.roundToInt()} mi"
+        }
+    }
 }

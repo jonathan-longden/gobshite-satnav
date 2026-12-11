@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.gobshite.satnav.GobshiteApp
 import com.gobshite.satnav.comedy.Situation
 import com.gobshite.satnav.location.speedMph
+import com.gobshite.satnav.navigation.NavState
+import com.gobshite.satnav.roaddata.LatLon
+import com.gobshite.satnav.search.Place
 import com.gobshite.satnav.roaddata.CameraAhead
 import com.gobshite.satnav.roaddata.Geo
 import com.gobshite.satnav.roaddata.RoadDataStatus
@@ -25,6 +28,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.roundToInt
+
+data class SearchUi(
+    val loading: Boolean = false,
+    val results: List<Place> = emptyList(),
+    val error: String? = null,
+    val searched: Boolean = false,
+)
 
 data class DriveUiState(
     val hasFix: Boolean = false,
@@ -54,6 +64,16 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     val state: StateFlow<DriveUiState> = _state.asStateFlow()
 
     private var locationJob: Job? = null
+    private var searchJob: Job? = null
+
+    val nav: StateFlow<NavState> = app.navigation.state
+    val favourites: StateFlow<List<Place>> =
+        app.places.favourites.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val recents: StateFlow<List<Place>> =
+        app.places.recents.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _search = MutableStateFlow(SearchUi())
+    val search: StateFlow<SearchUi> = _search.asStateFlow()
 
     // Announcement bookkeeping
     private var previousRoadId: Long? = null
@@ -70,6 +90,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     private var trafficJoked = false
 
     init {
+        app.navigation.onJoke = { situation -> joke(situation, settings.value, System.currentTimeMillis(), force = true) }
         viewModelScope.launch {
             settings.collect { s ->
                 announcer.enabled = s.voiceEnabled
@@ -96,6 +117,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     private fun onLocation(loc: Location) {
         val s = settings.value
         val now = System.currentTimeMillis()
+        app.navigation.onLocation(loc)
         viewModelScope.launch { roads.ensureArea(loc.latitude, loc.longitude) }
 
         val heading = if (loc.hasBearing()) loc.bearing.toDouble() else null
@@ -164,8 +186,10 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
             joke(Situation.CAMERA, s, now, force = true)
         }
 
-        // Nothing comedic while a warning is live.
+        // Nothing comedic while a warning is live or a turn is coming up.
         if (over || (camera != null && camera.distanceM < 550)) return
+        val turnSoon = (nav.value as? NavState.Navigating)?.progress?.let { it.distanceToNextM < 500 } == true
+        if (turnSoon) return
 
         // --- Comedy: journey start, traffic, chatter ---
         if (!journeyGreeted && mph != null && mph > 5) {
@@ -203,6 +227,48 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         val s = settings.value
         val line = comedy.line(situation, s.personality, s.comedyLevel, s.darkness) ?: return
         announcer.say(line, Priority.NAVIGATION)
+    }
+
+    // ---- Search & navigation ----
+
+    fun runSearch(query: String) {
+        if (query.isBlank()) return
+        searchJob?.cancel()
+        _search.value = SearchUi(loading = true)
+        val near = _state.value.location?.let { LatLon(it.latitude, it.longitude) }
+        searchJob = viewModelScope.launch {
+            _search.value = try {
+                val results = app.searchClient.search(query, near)
+                SearchUi(results = results, searched = true, error = if (results.isEmpty()) "Nothing found. Try a postcode or a town name." else null)
+            } catch (e: Exception) {
+                SearchUi(searched = true, error = "Search failed — check your signal and try again.")
+            }
+        }
+    }
+
+    fun clearSearch() { _search.value = SearchUi() }
+
+    fun previewRoute(place: Place) {
+        val s = settings.value
+        app.navigation.preview(place, s.avoidMotorways, s.avoidTolls)
+    }
+
+    fun setAvoid(motorways: Boolean, tolls: Boolean) {
+        updateSettings { it.copy(avoidMotorways = motorways, avoidTolls = tolls) }
+        (nav.value as? NavState.Previewing)?.let { app.navigation.preview(it.destination, motorways, tolls) }
+    }
+
+    fun selectRoute(i: Int) = app.navigation.selectRoute(i)
+    fun startNavigation() = app.navigation.start()
+    fun endNavigation() = app.navigation.cancel()
+
+    fun toggleFavourite(place: Place) { viewModelScope.launch { app.places.toggleFavourite(place) } }
+    fun removeRecent(place: Place) { viewModelScope.launch { app.places.removeRecent(place) } }
+
+    override fun onCleared() {
+        app.navigation.onJoke = null
+        app.navigation.cancel()
+        super.onCleared()
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {

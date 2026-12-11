@@ -15,7 +15,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.gobshite.satnav.roaddata.LatLon
 import com.gobshite.satnav.roaddata.SpeedCamera
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.geojson.LineString
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
@@ -35,6 +42,15 @@ object MapStyles {
     const val NIGHT = "https://tiles.openfreemap.org/styles/dark"
 }
 
+enum class MapCameraMode { FOLLOW, NAVIGATE, OVERVIEW }
+
+private const val ROUTE_SOURCE = "gob-route"
+private const val ROUTE_LAYER = "gob-route-layer"
+private const val ROUTE_CASING_LAYER = "gob-route-casing"
+private const val ALT_SOURCE = "gob-alt-routes"
+private const val ALT_LAYER = "gob-alt-layer"
+private const val DEST_SOURCE = "gob-dest"
+private const val DEST_LAYER = "gob-dest-layer"
 private const val CAMERA_SOURCE = "gob-cameras"
 private const val CAMERA_LAYER = "gob-cameras-layer"
 
@@ -46,6 +62,10 @@ fun MapLibreMap(
     location: Location?,
     cameras: List<SpeedCamera>,
     recentreToken: Int,
+    mainRoute: List<LatLon>? = null,
+    altRoutes: List<List<LatLon>> = emptyList(),
+    destination: LatLon? = null,
+    cameraMode: MapCameraMode = MapCameraMode.FOLLOW,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -87,6 +107,42 @@ fun MapLibreMap(
         val m = map ?: return@LaunchedEffect
         style = null
         m.setStyle(Style.Builder().fromUri(if (night) MapStyles.NIGHT else MapStyles.DAY)) { loaded ->
+            loaded.addSource(GeoJsonSource(ALT_SOURCE))
+            loaded.addLayer(
+                LineLayer(ALT_LAYER, ALT_SOURCE).withProperties(
+                    PropertyFactory.lineColor("#8A93A3"),
+                    PropertyFactory.lineWidth(6f),
+                    PropertyFactory.lineOpacity(0.8f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                )
+            )
+            loaded.addSource(GeoJsonSource(ROUTE_SOURCE))
+            loaded.addLayer(
+                LineLayer(ROUTE_CASING_LAYER, ROUTE_SOURCE).withProperties(
+                    PropertyFactory.lineColor("#0B0D12"),
+                    PropertyFactory.lineWidth(11f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                )
+            )
+            loaded.addLayer(
+                LineLayer(ROUTE_LAYER, ROUTE_SOURCE).withProperties(
+                    PropertyFactory.lineColor("#2F80ED"),
+                    PropertyFactory.lineWidth(7f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                )
+            )
+            loaded.addSource(GeoJsonSource(DEST_SOURCE))
+            loaded.addLayer(
+                CircleLayer(DEST_LAYER, DEST_SOURCE).withProperties(
+                    PropertyFactory.circleRadius(10f),
+                    PropertyFactory.circleColor("#D7263D"),
+                    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                    PropertyFactory.circleStrokeWidth(3f),
+                )
+            )
             loaded.addSource(GeoJsonSource(CAMERA_SOURCE))
             loaded.addLayer(
                 CircleLayer(CAMERA_LAYER, CAMERA_SOURCE).withProperties(
@@ -124,11 +180,48 @@ fun MapLibreMap(
         }
     }
 
-    LaunchedEffect(style, recentreToken) {
+    fun line(points: List<LatLon>) = LineString.fromLngLats(points.map { Point.fromLngLat(it.lon, it.lat) })
+
+    LaunchedEffect(style, mainRoute, altRoutes, destination) {
+        val st = style ?: return@LaunchedEffect
+        st.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(
+            FeatureCollection.fromFeatures(listOfNotNull(mainRoute?.takeIf { it.size > 1 }?.let { Feature.fromGeometry(line(it)) }))
+        )
+        st.getSourceAs<GeoJsonSource>(ALT_SOURCE)?.setGeoJson(
+            FeatureCollection.fromFeatures(altRoutes.filter { it.size > 1 }.map { Feature.fromGeometry(line(it)) })
+        )
+        st.getSourceAs<GeoJsonSource>(DEST_SOURCE)?.setGeoJson(
+            FeatureCollection.fromFeatures(listOfNotNull(destination?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }))
+        )
+    }
+
+    // Camera behaviour: follow (north-ish, flat), navigate (heading-up, tilted) or overview (fit routes).
+    LaunchedEffect(style, cameraMode, recentreToken, mainRoute, altRoutes) {
         val m = map ?: return@LaunchedEffect
         if (style == null || !m.locationComponent.isLocationComponentActivated) return@LaunchedEffect
-        m.locationComponent.cameraMode = CameraMode.TRACKING_GPS
-        m.locationComponent.zoomWhileTracking(16.5)
+        val lc = m.locationComponent
+        when (cameraMode) {
+            MapCameraMode.FOLLOW -> {
+                lc.cameraMode = CameraMode.TRACKING_GPS
+                lc.zoomWhileTracking(16.5)
+                lc.tiltWhileTracking(0.0)
+            }
+            MapCameraMode.NAVIGATE -> {
+                lc.cameraMode = CameraMode.TRACKING_GPS
+                lc.zoomWhileTracking(17.0)
+                lc.tiltWhileTracking(45.0)
+            }
+            MapCameraMode.OVERVIEW -> {
+                lc.cameraMode = CameraMode.NONE
+                val all = (listOfNotNull(mainRoute) + altRoutes).flatten()
+                if (all.size >= 2) {
+                    val b = LatLngBounds.Builder()
+                    all.forEach { b.include(LatLng(it.lat, it.lon)) }
+                    location?.let { b.include(LatLng(it.latitude, it.longitude)) }
+                    runCatching { m.easeCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 120), 800) }
+                }
+            }
+        }
     }
 
     AndroidView(factory = { mapView }, modifier = modifier)
