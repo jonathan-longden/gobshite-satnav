@@ -195,7 +195,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
                 .distinctUntilChanged { a, b -> a.second == b.second }
                 .collect { (s, _) -> applyVoice(s) }
         }
-        // Grab the regional voices pack automatically on Wi-Fi (it's ~42 MB).
+        // Grab the regional voices pack automatically on Wi-Fi (it.s ~80 MB).
         viewModelScope.launch {
             val pack = PiperCatalogue.info(PiperCatalogue.PACK_ID)
             val cm = app.getSystemService(android.net.ConnectivityManager::class.java)

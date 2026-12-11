@@ -44,7 +44,7 @@ object PiperCatalogue {
         PiperVoiceInfo(
             PACK_ID, "Regional voices pack",
             "Voices of real people from around Britain — Yorkshire, Newcastle, Birmingham, Nottingham, London, Essex, Scotland and more. Fast enough for directions.",
-            "vits-piper-en_GB-vctk-medium-fp16", 42,
+            "vits-piper-en_GB-vctk-medium", 80,
             "Piper VCTK voice, CSTR VCTK Corpus (University of Edinburgh), CC BY 4.0",
         ),
         PiperVoiceInfo(
@@ -57,19 +57,19 @@ object PiperCatalogue {
         PiperVoiceInfo(
             "northern_english_male", "Northern English · male",
             "Recorded from a real speaker from the North of England.",
-            "vits-piper-en_GB-northern_english_male-medium-fp16", 36,
+            "vits-piper-en_GB-northern_english_male-medium", 67,
             "Piper voice, OpenSLR 83 dataset, CC BY-SA 4.0",
         ),
         PiperVoiceInfo(
             "alba", "Scottish · female",
             "Recorded from a real Scottish speaker.",
-            "vits-piper-en_GB-alba-medium-fp16", 36,
+            "vits-piper-en_GB-alba-medium", 67,
             "Piper voice, University of Edinburgh dataset, CC BY 4.0",
         ),
         PiperVoiceInfo(
             "southern_english_female", "Southern English · female",
             "Recorded from a real speaker from the South of England.",
-            "vits-piper-en_GB-southern_english_female-low-fp16", 36,
+            "vits-piper-en_GB-southern_english_female-low", 67,
             "Piper voice, OpenSLR 83 dataset, CC BY-SA 4.0",
         ),
     )
@@ -101,7 +101,9 @@ class VoiceDownloads(private val context: Context, private val scope: CoroutineS
     private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
     fun dir(info: PiperVoiceInfo) = File(context.filesDir, "voices/${info.id}")
-    fun isInstalled(info: PiperVoiceInfo): Boolean = File(dir(info), "ok").exists()
+    /** Installed only if the files on the phone are the version this app expects (old fp16 downloads don't count). */
+    fun isInstalled(info: PiperVoiceInfo): Boolean =
+        File(dir(info), "ok").let { it.exists() && it.readText().trim() == info.archive }
     fun isInstalled(key: String): Boolean = PiperCatalogue.byKey(key)?.let { isInstalled(it) } == true
 
     private fun updateUi(id: String, transform: (PiperVoiceUi) -> PiperVoiceUi) {
@@ -151,7 +153,7 @@ class VoiceDownloads(private val context: Context, private val scope: CoroutineS
                         out.outputStream().use { tar.copyTo(it) }
                     }
                 }
-                File(dest, "ok").writeText("1")
+                File(dest, "ok").writeText(info.archive)
                 updateUi(info.id) { it.copy(installed = true, progress = null) }
             } catch (e: Exception) {
                 dest.deleteRecursively()
