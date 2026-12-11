@@ -8,9 +8,25 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: Kokoro
+      - name: Kokoro test
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/k2-fsa/sherpa-onnx/releases/tags/tts-models --paginate --jq '.assets[] | select(.name|test("kokoro")) | "\(.name) \(.size)"'
-          curl -sSfL -o k.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.6/sherpa-onnx-1.13.6.aar && mkdir a && cd a && unzip -q ../k.aar && ls jni && mkdir c && cd c && unzip -q ../classes.jar && javap -cp . com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig | head -12
+          pip install -q sherpa-onnx==1.13.6 soundfile numpy 2>&1 | tail -1
+          curl -sSfL -o k.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2 && tar xjf k.tar.bz2 && ls kokoro-int8-en-v0_19
+          cat > t.py <<'PY'
+          import sherpa_onnx, soundfile as sf, numpy as np, time
+          d="kokoro-int8-en-v0_19"
+          cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=f"{d}/model.int8.onnx", voices=f"{d}/voices.bin", tokens=f"{d}/tokens.txt", data_dir=f"{d}/espeak-ng-data"), num_threads=2, provider="cpu"), max_num_sentences=1)
+          t=time.time(); tts = sherpa_onnx.OfflineTts(cfg); print("load %.2fs"%(time.time()-t), "speakers", tts.num_speakers, "sr", tts.sample_rate)
+          lines = {9:"Right. Speed camera in three hundred yards. Forty years I've been doing this, and nobody ever says thank you. Typical.",
+                   10:"Ay up me duck. Is that a Greggs? Pull over, I'm starving. That was the turn. Yeah. That one.",
+                   7:"Babe. Speed limit. Literally. In half a mile, take the second exit at the roundabout."}
+          for sid, text in lines.items():
+              t=time.time(); a = tts.generate(text, sid=sid, speed=1.0); el=time.time()-t
+              s=np.array(a.samples); print("sid", sid, "audio %.1fs"%(len(s)/a.sample_rate), "took %.2fs"%el, "peak %.2f"%np.abs(s).max())
+              sf.write(f"kokoro-{sid}.wav", s, a.sample_rate)
+          PY
+          python3 t.py
+          gh release delete kokoro-samples --repo ${{ github.repository }} -y 2>/dev/null || true
+          gh release create kokoro-samples kokoro-*.wav --repo ${{ github.repository }} --prerelease --title "Kokoro samples (test)" --notes "CI test" --target diag
