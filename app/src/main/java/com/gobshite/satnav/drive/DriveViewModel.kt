@@ -59,6 +59,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         app.settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     val voiceStatus: StateFlow<VoiceStatus> = app.voice.status
+    val voices: StateFlow<List<com.gobshite.satnav.voice.VoiceOption>> = app.voice.voices
 
     private val _state = MutableStateFlow(DriveUiState())
     val state: StateFlow<DriveUiState> = _state.asStateFlow()
@@ -95,6 +96,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
             settings.collect { s ->
                 announcer.enabled = s.voiceEnabled
                 announcer.personality = s.personality
+                app.voice.selectVoice(s.voiceName.ifBlank { null })
                 _state.update { it.copy(night = isNight(s.nightMode)) }
             }
         }
@@ -118,7 +120,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         val s = settings.value
         val now = System.currentTimeMillis()
         app.navigation.onLocation(loc)
-        viewModelScope.launch { roads.ensureArea(loc.latitude, loc.longitude) }
+        viewModelScope.launch { roads.ensureArea(loc.latitude, loc.longitude, if (loc.hasBearing()) loc.bearing.toDouble() else null, if (loc.hasSpeed()) loc.speed.toDouble() else 0.0) }
 
         val heading = if (loc.hasBearing()) loc.bearing.toDouble() else null
         val speedMs = if (loc.hasSpeed()) loc.speed.toDouble() else 0.0

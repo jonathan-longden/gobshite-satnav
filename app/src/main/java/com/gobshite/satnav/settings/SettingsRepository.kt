@@ -14,7 +14,7 @@ import com.gobshite.satnav.voice.Personality
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-enum class NightMode(val label: String) { AUTO("Auto (7pm – 7am)"), DAY("Always day"), NIGHT("Always night") }
+enum class NightMode(val label: String) { NIGHT("Dark (recommended)"), DAY("Light"), AUTO("Auto — light 7am to 7pm") }
 
 data class AppSettings(
     val personality: Personality = Personality.GRUMPY_NORTHERN,
@@ -26,9 +26,11 @@ data class AppSettings(
     val toleranceMph: Int = 2,
     val limitChangeAlerts: Boolean = true,
     val cameraAlerts: Boolean = true,
-    val nightMode: NightMode = NightMode.AUTO,
+    val nightMode: NightMode = NightMode.NIGHT,
     val avoidMotorways: Boolean = false,
     val avoidTolls: Boolean = false,
+    /** Empty = automatic (most natural UK voice). */
+    val voiceName: String = "",
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -47,6 +49,7 @@ class SettingsRepository(private val context: Context) {
         val nightMode = stringPreferencesKey("night_mode")
         val avoidMotorways = booleanPreferencesKey("avoid_motorways")
         val avoidTolls = booleanPreferencesKey("avoid_tolls")
+        val voiceName = stringPreferencesKey("voice_name")
     }
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -67,6 +70,7 @@ class SettingsRepository(private val context: Context) {
             nightMode = enumOr(p[Keys.nightMode], d.nightMode),
             avoidMotorways = p[Keys.avoidMotorways] ?: d.avoidMotorways,
             avoidTolls = p[Keys.avoidTolls] ?: d.avoidTolls,
+            voiceName = p[Keys.voiceName] ?: d.voiceName,
         )
     }
 
@@ -84,6 +88,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.nightMode] = newSettings.nightMode.name
             p[Keys.avoidMotorways] = newSettings.avoidMotorways
             p[Keys.avoidTolls] = newSettings.avoidTolls
+            p[Keys.voiceName] = newSettings.voiceName
         }
     }
 }

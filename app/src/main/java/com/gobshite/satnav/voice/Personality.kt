@@ -18,7 +18,7 @@ enum class Personality(
     val lines: Map<Situation, List<String>>,
 ) {
     GRUMPY_NORTHERN(
-        "Grumpy Northern bloke", "Has seen it all. Liked none of it.", 0.85f, 0.95f,
+        "Grumpy Northern bloke", "Has seen it all. Liked none of it.", 0.95f, 0.97f,
         listOf("Right.", "Typical.", "Don't start."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -31,7 +31,7 @@ enum class Personality(
         ),
     ),
     YORKSHIRE(
-        "Yorkshire", "Says what it thinks. Thinks you're daft.", 0.95f, 0.95f,
+        "Yorkshire", "Says what it thinks. Thinks you're daft.", 0.98f, 0.97f,
         listOf("Ey up.", "Now then.", "By 'eck."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -43,7 +43,7 @@ enum class Personality(
         ),
     ),
     SCOTTISH(
-        "Scottish", "Weather-hardened. Patience thin.", 0.95f, 1.0f,
+        "Scottish", "Weather-hardened. Patience thin.", 0.98f, 1.0f,
         listOf("Och.", "Right, pal.", "Aye, well."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -54,7 +54,7 @@ enum class Personality(
         ),
     ),
     GEORDIE(
-        "Geordie", "Cheerful. Loud. Probably no coat.", 1.05f, 1.05f,
+        "Geordie", "Cheerful. Loud. Probably no coat.", 1.02f, 1.02f,
         listOf("Howay man.", "Why aye.", "Haddaway."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -65,7 +65,7 @@ enum class Personality(
         ),
     ),
     SCOUSE(
-        "Scouse", "Quick wit, quicker opinions.", 1.05f, 1.1f,
+        "Scouse", "Quick wit, quicker opinions.", 1.02f, 1.05f,
         listOf("Calm down, calm down.", "Ey, la.", "Sound."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -76,7 +76,7 @@ enum class Personality(
         ),
     ),
     COCKNEY(
-        "Cockney", "Market-stall patter, satnav prices.", 1.0f, 1.1f,
+        "Cockney", "Market-stall patter, satnav prices.", 1.0f, 1.05f,
         listOf("Blimey.", "Oi oi.", "Leave it out."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -87,7 +87,7 @@ enum class Personality(
         ),
     ),
     BRUMMIE(
-        "Brummie", "Laid back. Lost on Spaghetti Junction.", 0.95f, 0.95f,
+        "Brummie", "Laid back. Lost on Spaghetti Junction.", 0.98f, 0.97f,
         listOf("Alright, bab.", "Tara-a-bit.", "Ow am ya."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -98,7 +98,7 @@ enum class Personality(
         ),
     ),
     WELSH(
-        "Welsh", "Sing-song, with a sting.", 1.05f, 1.0f,
+        "Welsh", "Sing-song, with a sting.", 1.02f, 1.0f,
         listOf("Duw duw.", "Tidy.", "Now then, butt."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -109,7 +109,7 @@ enum class Personality(
         ),
     ),
     ESSEX(
-        "Essex", "Glam, dramatic, judging your trainers.", 1.15f, 1.1f,
+        "Essex", "Glam, dramatic, judging your trainers.", 1.05f, 1.05f,
         listOf("Shut up!", "Oh my god.", "Babe."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -120,7 +120,7 @@ enum class Personality(
         ),
     ),
     MANCHESTER(
-        "Manchester", "Swaggering. Damp.", 1.0f, 1.05f,
+        "Manchester", "Swaggering. Damp.", 1.0f, 1.02f,
         listOf("Our kid.", "Mint.", "Sound as a pound."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -131,7 +131,7 @@ enum class Personality(
         ),
     ),
     WEST_COUNTRY(
-        "West Country", "Unhurried. Deeply unbothered.", 0.95f, 0.88f,
+        "West Country", "Unhurried. Deeply unbothered.", 0.98f, 0.94f,
         listOf("Alright, my lover.", "Proper job.", "Ooh, arr."),
         mapOf(
             Situation.CHATTER to listOf(
@@ -142,7 +142,7 @@ enum class Personality(
         ),
     ),
     POSH_ENGLISH(
-        "Posh English", "Disappointed in you, frightfully.", 1.0f, 0.92f,
+        "Posh English", "Disappointed in you, frightfully.", 1.0f, 0.96f,
         listOf("I say.", "Good heavens.", "Oh, splendid."),
         mapOf(
             Situation.CHATTER to listOf(

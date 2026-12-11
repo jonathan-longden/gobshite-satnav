@@ -46,7 +46,10 @@ import com.gobshite.satnav.settings.AppSettings
 import com.gobshite.satnav.settings.NightMode
 import com.gobshite.satnav.ui.theme.GColors
 import com.gobshite.satnav.voice.Personality
+import com.gobshite.satnav.voice.VoiceOption
 import com.gobshite.satnav.voice.VoiceStatus
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import kotlin.math.roundToInt
 
 enum class Screen { DRIVE, MENU, NAVIGATE, FAVOURITES, RECENTS, VOICE, COMEDY, SPEED, MAP, ABOUT }
@@ -163,33 +166,53 @@ private fun BigButton(text: String, onClick: () -> Unit) {
 fun VoiceScreen(
     settings: AppSettings,
     voiceStatus: VoiceStatus,
+    voices: List<VoiceOption>,
     onChange: ((AppSettings) -> AppSettings) -> Unit,
     onTest: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     ScreenScaffold("Choose your voice", onBack) {
-        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(GColors.SurfaceHigh).padding(14.dp)) {
-            Text("What you'll actually hear", fontWeight = FontWeight.Bold)
-            Text(voiceStatus.voiceDescription, color = GColors.TextDim)
-            voiceStatus.error?.let { Text(it, color = GColors.Danger, fontSize = 13.sp) }
-            Spacer(Modifier.size(6.dp))
-            Text(
-                "Personalities change the wording, slang and attitude. They are spoken by your phone's UK English voice, " +
-                    "so they are not authentic regional accents. Real accent voice packs can be added later.",
-                color = GColors.TextDim, fontSize = 13.sp,
-            )
-        }
         SwitchRow("Voice on", "Turn off to mute everything, including warnings", settings.voiceEnabled) { v ->
             onChange { it.copy(voiceEnabled = v) }
         }
         BigButton("Test: say something") { onTest() }
+
         SectionTitle("Personality")
+        Text(
+            "Changes the wording, slang and attitude — not the accent. All personalities use the voice chosen below.",
+            color = GColors.TextDim, fontSize = 13.sp,
+        )
         RadioList(
             options = Personality.entries.toList(),
             selected = settings.personality,
             label = { it.displayName },
             sub = { it.tagline },
         ) { p -> onChange { it.copy(personality = p) } }
+
+        SectionTitle("Voice")
+        voiceStatus.error?.let { Text(it, color = GColors.Accent, fontSize = 13.sp) }
+        if (voices.isNotEmpty()) {
+            val auto = VoiceOption("", "Automatic — most natural available", natural = true, needsInternet = false)
+            RadioList(
+                options = listOf(auto) + voices,
+                selected = (listOf(auto) + voices).firstOrNull { it.name == settings.voiceName } ?: auto,
+                label = { it.label },
+            ) { v ->
+                onChange { it.copy(voiceName = v.name) }
+                onTest()
+            }
+        }
+        BigButton("Phone's speech settings") {
+            runCatching {
+                context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+        Text(
+            "Tip: \"Speech Services by Google\" with English (UK) voice data gives the most natural free voice. " +
+                "Studio-quality neural voices are possible later through a paid voice service.",
+            color = GColors.TextDim, fontSize = 13.sp,
+        )
     }
 }
 

@@ -38,7 +38,7 @@ import org.maplibre.geojson.Point
 
 /** OpenFreeMap styles (OpenStreetMap data). Free, commercial use allowed, attribution shown by MapLibre. */
 object MapStyles {
-    const val DAY = "https://tiles.openfreemap.org/styles/liberty"
+    const val DAY = "https://tiles.openfreemap.org/styles/positron"
     const val NIGHT = "https://tiles.openfreemap.org/styles/dark"
 }
 
@@ -97,7 +97,8 @@ fun MapLibreMap(
             m.uiSettings.isRotateGesturesEnabled = true
             m.uiSettings.isTiltGesturesEnabled = false
             m.uiSettings.isAttributionEnabled = true
-            m.uiSettings.isLogoEnabled = true
+            m.uiSettings.isLogoEnabled = false // logo isn't required; data attribution (ⓘ) stays
+            m.uiSettings.attributionGravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
             map = m
         }
     }

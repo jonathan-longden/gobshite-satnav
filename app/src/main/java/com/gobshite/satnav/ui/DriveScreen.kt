@@ -47,6 +47,7 @@ import com.gobshite.satnav.navigation.NavState
 import com.gobshite.satnav.search.Place
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Star as OutlinedStar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,6 +67,7 @@ fun DriveScreen(
     nav: NavState,
     favourites: List<Place>,
     onOpenMenu: () -> Unit,
+    onOpenSearch: () -> Unit,
     onSelectRoute: (Int) -> Unit,
     onStart: () -> Unit,
     onEnd: () -> Unit,
@@ -115,20 +117,83 @@ fun DriveScreen(
                 is NavState.Previewing -> DestinationHeader(nav.destination, favourites.any { it.sameAs(nav.destination) }) {
                     onToggleFavourite(nav.destination)
                 }
-                NavState.Idle -> RoadNameBar(state)
+                NavState.Idle -> WhereToBar(onOpenSearch)
             }
+            StatusChip(state)
             state.camera?.let { CameraCard(it.distanceM, it.camera.maxspeedMph) }
             Spacer(Modifier.weight(1f))
             if (preview != null) {
                 RoutePreviewPanel(preview, settings, onSelectRoute, onStart, onEnd, onSetAvoid)
             } else {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SpeedDial(state, size = if (landscape) 104.dp else 120.dp)
-                    LimitSign(state.limit, size = if (landscape) 92.dp else 104.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    SpeedCluster(state)
+                    Spacer(Modifier.weight(1f))
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RoundButton(Icons.Filled.LocationOn, "Re-centre map", GColors.Surface.copy(alpha = 0.92f), Color.White, 52.dp) { recentre++ }
+                        if (navigating == null) RoundButton(Icons.Filled.Menu, "Menu", GColors.Accent, Color.Black, 68.dp, onOpenMenu)
+                    }
                 }
-                if (navigating != null) NavBottomBar(navigating, onEnd, onRecentre = { recentre++ })
-                else BottomControls(settings, onOpenMenu) { recentre++ }
+                if (navigating != null) NavBottomBar(navigating, onEnd)
             }
+        }
+    }
+}
+
+@Composable
+private fun WhereToBar(onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
+            .background(GColors.Surface.copy(alpha = 0.94f)).clickable(onClick = onClick).padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = GColors.Accent, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(12.dp))
+        Text("Where to?", fontSize = 18.sp, color = GColors.TextDim)
+    }
+}
+
+/** Only shown when something is wrong — otherwise the screen stays clean. */
+@Composable
+private fun StatusChip(state: DriveUiState) {
+    val msg = when {
+        !state.hasFix -> "Waiting for GPS…"
+        state.roadDataStatus == RoadDataStatus.ERROR && state.roadName == null -> "Speed-limit data unavailable"
+        else -> null
+    } ?: return
+    Text(
+        msg, fontSize = 13.sp, color = Color.White,
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.7f))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, bg: Color, fg: Color, size: Dp, onClick: () -> Unit) {
+    FilledIconButton(
+        onClick = onClick, modifier = Modifier.size(size),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = bg, contentColor = fg),
+    ) { Icon(icon, contentDescription = label, modifier = Modifier.size(size * 0.45f)) }
+}
+
+/** Speed + limit in one compact card, road name underneath. */
+@Composable
+private fun SpeedCluster(state: DriveUiState) {
+    val bg = if (state.overLimit) GColors.Danger else GColors.Surface.copy(alpha = 0.94f)
+    val speed = state.speedMph?.let { if (it < 2) 0 else it }
+    Column(Modifier.clip(RoundedCornerShape(24.dp)).background(bg).padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp)) {
+                Text(speed?.toString() ?: "–", fontSize = 52.sp, fontWeight = FontWeight.Black, color = Color.White, lineHeight = 54.sp)
+                Text("mph", fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f))
+            }
+            Spacer(Modifier.width(10.dp))
+            LimitSign(state.limit, size = 66.dp)
+        }
+        state.roadName?.let {
+            Text(
+                it, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp).width(170.dp),
+            )
         }
     }
 }
@@ -160,7 +225,7 @@ private fun TurnPanel(nav: NavState.Navigating) {
 }
 
 @Composable
-private fun NavBottomBar(nav: NavState.Navigating, onEnd: () -> Unit, onRecentre: () -> Unit) {
+private fun NavBottomBar(nav: NavState.Navigating, onEnd: () -> Unit) {
     val p = nav.progress
     val remainingS = p?.remainingS ?: nav.route.durationS
     val remainingM = p?.remainingM ?: nav.route.distanceM
@@ -178,10 +243,6 @@ private fun NavBottomBar(nav: NavState.Navigating, onEnd: () -> Unit, onRecentre
             Text("Arrive $eta", fontWeight = FontWeight.Black, fontSize = 22.sp, color = GColors.Ok)
             Text("${formatDuration(remainingS)} · ${Geo.shortDistance(remainingM)}", color = GColors.TextDim, fontSize = 14.sp)
         }
-        FilledIconButton(
-            onClick = onRecentre, modifier = Modifier.size(64.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = GColors.SurfaceHigh),
-        ) { Icon(Icons.Filled.LocationOn, contentDescription = "Re-centre map", modifier = Modifier.size(30.dp)) }
         Button(
             onClick = onEnd, modifier = Modifier.height(64.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GColors.Danger, contentColor = Color.White),
@@ -296,31 +357,6 @@ fun formatDuration(seconds: Double): String {
 }
 
 @Composable
-private fun RoadNameBar(state: DriveUiState) {
-    val status = when {
-        !state.hasFix -> "Waiting for GPS…"
-        state.roadDataStatus == RoadDataStatus.LOADING && state.roadName == null -> "Loading road data…"
-        state.roadDataStatus == RoadDataStatus.ERROR && state.roadName == null -> "Road data unavailable — limits unknown"
-        else -> null
-    }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GColors.Surface.copy(alpha = 0.92f))
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Text(
-            state.roadName ?: status ?: "Unnamed road",
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        if (state.roadName != null && status == null) {
-            Text("Free drive · routing arrives in Stage 4", color = GColors.TextDim, fontSize = 12.sp)
-        } else if (state.hasFix && state.accuracyM != null) {
-            Text("GPS accuracy ±${state.accuracyM} m", color = GColors.TextDim, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
 private fun CameraCard(distanceM: Double, limit: Int?) {
     val yards = (Geo.metresToYards(distanceM) / 10).roundToInt() * 10
     Row(
@@ -336,22 +372,6 @@ private fun CameraCard(distanceM: Double, limit: Int?) {
                 color = Color.Black, fontSize = 12.sp,
             )
         }
-    }
-}
-
-@Composable
-private fun SpeedDial(state: DriveUiState, size: Dp) {
-    val bg = if (state.overLimit) GColors.Danger else GColors.Surface.copy(alpha = 0.95f)
-    Column(
-        Modifier.size(size).clip(RoundedCornerShape(22.dp)).background(bg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            state.speedMph?.toString() ?: "--",
-            fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Black, color = Color.White,
-        )
-        Text("mph", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
     }
 }
 
@@ -372,46 +392,13 @@ fun LimitSign(limit: SpeedLimit, size: Dp) {
                 textAlign = TextAlign.Center,
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         val label = when (limit) {
-            is SpeedLimit.Verified -> "Signed limit"
-            is SpeedLimit.Implied -> "National limit (car)"
-            SpeedLimit.Unknown -> "Limit unknown"
+            is SpeedLimit.Verified -> null
+            is SpeedLimit.Implied -> "national"
+            SpeedLimit.Unknown -> "unknown"
         }
-        Text(
-            label,
-            fontSize = 11.sp, color = Color.White,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.6f))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        )
+        label?.let { Text(it, fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f)) }
     }
 }
 
-@Composable
-private fun BottomControls(settings: AppSettings, onOpenMenu: () -> Unit, onRecentre: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column(
-            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(GColors.Surface.copy(alpha = 0.92f))
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            Text(settings.personality.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${settings.comedyLevel.label} · jokes ${settings.jokeFrequency.label.lowercase()}" +
-                    if (!settings.voiceEnabled) " · muted" else "",
-                color = GColors.TextDim, fontSize = 12.sp, maxLines = 1,
-            )
-        }
-        FilledIconButton(
-            onClick = onRecentre, modifier = Modifier.size(64.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = GColors.SurfaceHigh),
-        ) { Icon(Icons.Filled.LocationOn, contentDescription = "Re-centre map", modifier = Modifier.size(30.dp)) }
-        FilledIconButton(
-            onClick = onOpenMenu, modifier = Modifier.size(64.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = GColors.Accent, contentColor = Color.Black),
-        ) { Icon(Icons.Filled.Menu, contentDescription = "Menu", modifier = Modifier.size(32.dp)) }
-    }
-}

@@ -21,13 +21,13 @@ class OverpassClient(
     private val endpoint: String = DEFAULT_ENDPOINT,
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(40, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .build(),
 ) {
     suspend fun fetch(bbox: BBox): RoadArea = withContext(Dispatchers.IO) {
         val b = bbox.overpass()
         val query = """
-            [out:json][timeout:25];
+            [out:json][timeout:30];
             (
               way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)${'$'}"]($b);
               node["highway"="speed_camera"]($b);

@@ -12,8 +12,8 @@ android {
         applicationId = "com.gobshite.satnav"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0-stage4"
+        versionCode = 5
+        versionName = "0.4.1"
     }
 
     // TEST-ONLY signing key, so every CI build can install over the previous one.

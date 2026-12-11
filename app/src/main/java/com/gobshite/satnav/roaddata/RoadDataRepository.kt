@@ -13,7 +13,11 @@ enum class RoadDataStatus { IDLE, LOADING, READY, ERROR }
  */
 class RoadDataRepository(private val client: OverpassClient = OverpassClient()) {
 
+    /** Most recent areas, newest first. Kept so we don't re-download where we've just been. */
+    private val areas = ArrayDeque<RoadArea>()
+
     private val _area = MutableStateFlow<RoadArea?>(null)
+    /** Merged view of all cached areas. */
     val area: StateFlow<RoadArea?> = _area.asStateFlow()
 
     private val _status = MutableStateFlow(RoadDataStatus.IDLE)
@@ -23,21 +27,35 @@ class RoadDataRepository(private val client: OverpassClient = OverpassClient()) 
     private var lastAttemptMs = 0L
     private var lastFailed = false
 
-    /** Fetch a new area if we're outside or near the edge of the current one. Throttled. */
-    suspend fun ensureArea(lat: Double, lon: Double) {
+    /**
+     * Fetch a new (small) area if we're not comfortably inside one we already have.
+     * The area is centred ~400 m ahead of the driver so data arrives before we need it.
+     */
+    suspend fun ensureArea(lat: Double, lon: Double, headingDeg: Double? = null, speedMs: Double = 0.0) {
         if (mutex.isLocked) return
         mutex.withLock {
-            val current = _area.value
-            val needed = current == null || !current.bbox.contains(lat, lon) ||
-                current.bbox.nearEdge(lat, lon, marginDeg = 0.004)
-            if (!needed) return
+            val covered = areas.any { it.bbox.contains(lat, lon) && !it.bbox.nearEdge(lat, lon, marginDeg = 0.0015) }
+            if (covered) return
             val now = System.currentTimeMillis()
-            val minGap = if (lastFailed) 60_000L else 15_000L
+            val minGap = if (lastFailed) 30_000L else 5_000L
             if (now - lastAttemptMs < minGap) return
             lastAttemptMs = now
             _status.value = RoadDataStatus.LOADING
+
+            var cLat = lat
+            var cLon = lon
+            if (headingDeg != null && speedMs > 4.0) {
+                val ahead = 400.0
+                val rad = Math.toRadians(headingDeg)
+                cLat += (ahead * kotlin.math.cos(rad)) / 111_320.0
+                cLon += (ahead * kotlin.math.sin(rad)) / (111_320.0 * kotlin.math.cos(Math.toRadians(lat)))
+            }
             try {
-                _area.value = client.fetch(BBox.around(lat, lon))
+                // ~1.3 km x 1.2 km — small enough for the public server to answer quickly.
+                val fetched = client.fetch(BBox.around(cLat, cLon, halfLat = 0.006, halfLon = 0.009))
+                areas.addFirst(fetched)
+                while (areas.size > 6) areas.removeLast()
+                publish()
                 _status.value = RoadDataStatus.READY
                 lastFailed = false
             } catch (e: Exception) {
@@ -45,6 +63,14 @@ class RoadDataRepository(private val client: OverpassClient = OverpassClient()) 
                 _status.value = RoadDataStatus.ERROR
             }
         }
+    }
+
+    private fun publish() {
+        val roads = LinkedHashMap<Long, OsmRoad>()
+        val cams = LinkedHashMap<Long, SpeedCamera>()
+        areas.forEach { a -> a.roads.forEach { roads.putIfAbsent(it.id, it) }; a.cameras.forEach { cams.putIfAbsent(it.id, it) } }
+        val newest = areas.first()
+        _area.value = RoadArea(newest.bbox, roads.values.toList(), cams.values.toList(), newest.fetchedAtMs)
     }
 
     /**

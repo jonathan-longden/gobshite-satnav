@@ -4,9 +4,19 @@ import kotlinx.coroutines.flow.StateFlow
 
 data class VoiceStatus(
     val ready: Boolean,
-    /** Human-readable description of the actual voice in use, e.g. "Google en-GB voice (offline)". */
+    /** Human-readable description of the actual voice in use. */
     val voiceDescription: String,
     val error: String? = null,
+    /** Name of the voice currently in use, if known. */
+    val currentVoice: String? = null,
+)
+
+/** One selectable voice on the device. */
+data class VoiceOption(
+    val name: String,
+    val label: String,
+    val natural: Boolean,
+    val needsInternet: Boolean,
 )
 
 /**
@@ -16,10 +26,13 @@ data class VoiceStatus(
 interface VoiceProvider {
     val id: String
     val status: StateFlow<VoiceStatus>
+    val voices: StateFlow<List<VoiceOption>>
 
     /** Called with the utterance id when an utterance finishes or is stopped. */
     var onFinished: ((String) -> Unit)?
 
+    /** null = pick the most natural UK voice automatically. */
+    fun selectVoice(name: String?)
     fun setDelivery(pitch: Float, rate: Float)
     fun speak(text: String, utteranceId: String, interrupt: Boolean)
     fun stop()
