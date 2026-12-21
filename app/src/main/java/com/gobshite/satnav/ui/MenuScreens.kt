@@ -175,7 +175,7 @@ fun MainMenu(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
         MenuItem(3, "Comedy settings", "Filth, darkness, frequency", Screen.COMEDY),
         MenuItem(4, "Speed settings", "Warnings, tolerance, cameras", Screen.SPEED),
         MenuItem(5, "Map settings", "Dark or light", Screen.MAP),
-        MenuItem(6, "Report a hazard", "Coming in Stage 5", null),
+        MenuItem(6, "Report police or a speed van", "Use the Report button on the map", null),
         MenuItem(7, "Favourites", "Starred places", Screen.FAVOURITES),
         MenuItem(8, "Recent journeys", "Where you've been", Screen.RECENTS),
         MenuItem(9, "About & data sources", "Licences and limitations", Screen.ABOUT),

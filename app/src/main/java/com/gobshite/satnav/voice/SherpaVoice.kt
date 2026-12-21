@@ -194,12 +194,12 @@ class SherpaVoice(
     fun hasClip(text: String): Boolean = clipFile(text)?.exists() == true
 
     /** Renders any missing clips in the background, lowest priority. Cancelled if called again. */
-    fun prerender(texts: List<String>) {
+    fun prerender(texts: List<String>, settleMs: Int = 20_000) {
         val myGen = prerenderGen.incrementAndGet()
         prerenderWorker.execute {
             // Let the person finish fiddling with settings before starting heavy work.
             var settle = 0
-            while (settle < 20_000 && myGen == prerenderGen.get()) { Thread.sleep(250); settle += 250 }
+            while (settle < settleMs && myGen == prerenderGen.get()) { Thread.sleep(250); settle += 250 }
             if (myGen != prerenderGen.get()) return@execute
             // Wait (up to a minute) for the voice to finish loading.
             var waited = 0

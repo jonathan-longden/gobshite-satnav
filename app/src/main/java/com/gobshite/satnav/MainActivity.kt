@@ -126,6 +126,7 @@ private fun AppContent(vm: DriveViewModel) {
             onEnd = vm::endNavigation,
             onSetAvoid = vm::setAvoid,
             onToggleFavourite = vm::toggleFavourite,
+            onReport = vm::sendReport,
         )
         when (screen) {
             Screen.DRIVE -> Unit

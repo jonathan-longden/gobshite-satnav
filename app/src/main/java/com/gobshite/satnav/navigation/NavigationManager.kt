@@ -10,6 +10,7 @@ import com.gobshite.satnav.routing.ValhallaClient
 import com.gobshite.satnav.search.Place
 import com.gobshite.satnav.search.PlacesRepository
 import com.gobshite.satnav.voice.Announcer
+import com.gobshite.satnav.voice.Phrases
 import com.gobshite.satnav.voice.Priority
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -53,6 +54,10 @@ class NavigationManager(
 ) {
     private val _state = MutableStateFlow<NavState>(NavState.Idle)
     val state: StateFlow<NavState> = _state.asStateFlow()
+
+    /** Every sentence this route's directions will use, for the natural voice to prepare in advance. */
+    fun routePhrases(route: com.gobshite.satnav.routing.Route): List<String> =
+        route.maneuvers.flatMap { m -> listOfNotNull(m.preInstruction, m.instruction, lowerFirst(m.alertInstruction ?: m.instruction)) }.distinct()
 
     /** Extra seconds of warning before turns (slow natural voice needs time to speak). */
     @Volatile var extraLeadS: Double = 0.0
@@ -157,11 +162,11 @@ class NavigationManager(
             }
             d <= nearDist && d > nowDist * 1.5 && Stage.NEAR !in done -> {
                 done += setOf(Stage.NEAR, Stage.FAR)
-                announcer.say("In ${Geo.spokenDistance(d)}, ${lowerFirst(alert)}", Priority.NAVIGATION)
+                announcer.sayParts(listOf(Phrases.distance(Geo.spokenDistance(d)), lowerFirst(alert)), Priority.NAVIGATION)
             }
             farDist > 0 && d <= farDist && d > nearDist * 2 && Stage.FAR !in done -> {
                 done += Stage.FAR
-                announcer.say("In ${Geo.spokenDistance(d)}, ${lowerFirst(alert)}", Priority.NAVIGATION)
+                announcer.sayParts(listOf(Phrases.distance(Geo.spokenDistance(d)), lowerFirst(alert)), Priority.NAVIGATION)
             }
         }
     }
@@ -171,7 +176,7 @@ class NavigationManager(
         if (now - lastRerouteMs < 12_000L) return
         lastRerouteMs = now
         _state.value = nav.copy(rerouting = true)
-        announcer.say("Recalculating.", Priority.NAVIGATION)
+        announcer.say(Phrases.RECALCULATING, Priority.NAVIGATION)
         onJoke?.invoke(Situation.MISSED_TURN)
         scope.launch {
             try {

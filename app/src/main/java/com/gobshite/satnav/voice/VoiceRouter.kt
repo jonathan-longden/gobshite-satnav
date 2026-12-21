@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.onEach
 enum class VoiceStyle(val label: String, val description: String) {
     REGIONAL("Quick", "Voices recorded from real British people. Fast, so best for directions."),
     MIXED("Mixed", "Natural voice for jokes (made in advance, so instant). Quick voice for directions."),
-    NATURAL("Natural everything", "Natural voice for everything. Slower, so turn directions are given earlier."),
+    NATURAL("Natural everything", "The most natural voice for everything. Warnings and directions are prepared in advance, so they play instantly."),
 }
 
 /**
@@ -76,9 +76,26 @@ class VoiceRouter(
         phone.selectVoice(phoneVoice)
     }
 
-    /** Pre-render jokes with the natural voice so they play instantly. */
+    @Volatile private var jokeLines: List<String> = emptyList()
+    @Volatile private var routeLines: List<String> = emptyList()
+
+    /** Pre-render jokes (and, in Natural style, every warning and direction) so they play instantly. */
     fun prerender(lines: List<String>) {
-        if (config.value.naturalKey != null) natural.prerender(lines)
+        jokeLines = lines
+        queuePrerender(settleMs = 20_000)
+    }
+
+    /** A route was chosen: prepare its turn instructions first, straight away. */
+    fun prerenderRoute(lines: List<String>) {
+        routeLines = lines
+        queuePrerender(settleMs = 0)
+    }
+
+    private fun queuePrerender(settleMs: Int) {
+        val c = config.value
+        if (c.naturalKey == null) return
+        val all = if (c.style == VoiceStyle.NATURAL) routeLines + Phrases.fixed + jokeLines else jokeLines
+        natural.prerender(all, settleMs)
     }
 
     override fun selectVoice(name: String?) {
@@ -91,7 +108,8 @@ class VoiceRouter(
 
     override fun speakParts(parts: List<String>, utteranceId: String, interrupt: Boolean, isJoke: Boolean) {
         val c = config.value
-        if (isJoke && c.naturalKey != null && natural.status.value.ready && natural.playClips(parts, utteranceId, interrupt)) return
+        val useClips = isJoke || c.style == VoiceStyle.NATURAL
+        if (useClips && c.naturalKey != null && natural.status.value.ready && natural.playClips(parts, utteranceId, interrupt)) return
         live.speak(parts.joinToString(" "), utteranceId, interrupt)
     }
 

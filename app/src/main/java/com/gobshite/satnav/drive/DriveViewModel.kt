@@ -21,6 +21,7 @@ import com.gobshite.satnav.voice.VoiceStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -57,7 +58,13 @@ data class DriveUiState(
     val night: Boolean = false,
     /** Set while inside an average speed check. */
     val zone: ZoneUi? = null,
+    /** Police / speed van reported ahead by other drivers. */
+    val reportAhead: ReportAheadUi? = null,
+    /** Short message after the driver sends a report. */
+    val reportMessage: String? = null,
 )
+
+data class ReportAheadUi(val kind: com.gobshite.satnav.reports.ReportKind, val distanceM: Double, val minutesAgo: Int)
 
 data class ZoneUi(val limitMph: Int?, val averageMph: Int?, val over: Boolean)
 
@@ -99,7 +106,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         val plan = voicePlan(s)
         app.router.configure(plan.style, plan.regionalKey, plan.naturalKey, plan.phoneVoice)
         val naturalReady = plan.style != VoiceStyle.REGIONAL && PiperCatalogue.NATURAL_ID in plan.installed
-        app.navigation.extraLeadS = if (plan.style == VoiceStyle.NATURAL && naturalReady) 6.0 else 0.0
+        app.navigation.extraLeadS = if (plan.style == VoiceStyle.NATURAL && naturalReady) 2.0 else 0.0
         // Make every joke this personality might say in advance, so the natural voice plays them instantly.
         if (naturalReady) app.router.prerender(comedy.allLines(s.personality, s.comedyLevel, s.darkness))
     }
@@ -178,6 +185,63 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     private var lastOverWarningMs = 0L
     private var announcedCameraId: Long? = null
 
+    // ---- Police / speed van reports from other drivers ----
+    private var reports: List<com.gobshite.satnav.reports.RoadReport> = emptyList()
+    private var reportsFetchedMs = 0L
+    private var reportsFetchedAt: Location? = null
+    private val reportsAnnounced = HashSet<Long>()
+    private var lastSentReportMs = 0L
+
+    private fun refreshReports(loc: Location, now: Long) {
+        val moved = reportsFetchedAt?.let { Geo.distanceM(it.latitude, it.longitude, loc.latitude, loc.longitude) } ?: Double.MAX_VALUE
+        if (now - reportsFetchedMs < 60_000L && moved < 5_000) return
+        reportsFetchedMs = now; reportsFetchedAt = loc
+        viewModelScope.launch { runCatching { reports = app.reports.nearby(loc.latitude, loc.longitude) } }
+    }
+
+    private fun reportAhead(loc: Location, heading: Double?, now: Long): ReportAheadUi? {
+        val best = reports.mapNotNull { r ->
+            val d = Geo.distanceM(loc.latitude, loc.longitude, r.lat, r.lon)
+            if (d > 1_000) return@mapNotNull null
+            if (heading != null && d > 60) {
+                val bearing = Geo.bearingDeg(loc.latitude, loc.longitude, r.lat, r.lon)
+                if (kotlin.math.abs(Geo.angleDiff(heading, bearing)) > 45) return@mapNotNull null
+                // Reported for traffic going the other way? Skip.
+                if (r.heading != null && kotlin.math.abs(Geo.angleDiff(heading, r.heading)) > 100) return@mapNotNull null
+            }
+            r to d
+        }.minByOrNull { it.second } ?: return null
+        return ReportAheadUi(best.first.kind, best.second, ((now - best.first.createdMs) / 60_000L).toInt().coerceAtLeast(0))
+            .also { if (best.first.id !in reportsAnnounced && settings.value.cameraAlerts) {
+                reportsAnnounced += best.first.id
+                announcer.say(if (best.first.kind == com.gobshite.satnav.reports.ReportKind.POLICE) com.gobshite.satnav.voice.Phrases.POLICE else com.gobshite.satnav.voice.Phrases.VAN, Priority.SAFETY)
+            } }
+    }
+
+    /** One tap from the driver (or passenger): share a sighting with everyone nearby. */
+    fun sendReport(kind: com.gobshite.satnav.reports.ReportKind) {
+        val loc = _state.value.location ?: run { flash("No GPS yet — can't report"); return }
+        val now = System.currentTimeMillis()
+        if (now - lastSentReportMs < 60_000L) { flash("Already reported — thanks"); return }
+        lastSentReportMs = now
+        viewModelScope.launch {
+            try {
+                app.reports.report(kind, loc.latitude, loc.longitude, if (loc.hasBearing()) loc.bearing.toDouble() else null)
+                announcer.say(com.gobshite.satnav.voice.Phrases.THANKS, Priority.NAVIGATION)
+                flash("${kind.label} reported. Cheers!")
+                reportsFetchedMs = 0L
+            } catch (e: Exception) {
+                lastSentReportMs = 0L
+                flash(e.message ?: "Couldn't send report")
+            }
+        }
+    }
+
+    private fun flash(msg: String) {
+        _state.update { it.copy(reportMessage = msg) }
+        viewModelScope.launch { kotlinx.coroutines.delay(4000); _state.update { if (it.reportMessage == msg) it.copy(reportMessage = null) else it } }
+    }
+
     // ---- Average speed checks ----
     private var zone: com.gobshite.satnav.roaddata.AverageSpeedZone? = null
     private var zoneStartMs = 0L
@@ -199,8 +263,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
             } ?: return null
             zone = entering; zoneStartMs = now; zoneDistM = 0.0; zoneLast = loc; zoneWarnMs = now
             if (s.cameraAlerts) {
-                val lim = entering.limitMph?.let { ", limit $it" } ?: ""
-                announcer.say("Average speed check starts$lim.", Priority.SAFETY)
+                announcer.sayParts(listOfNotNull(com.gobshite.satnav.voice.Phrases.ZONE_START, entering.limitMph?.let { com.gobshite.satnav.voice.Phrases.limitShort(it) }), Priority.SAFETY)
             }
             return ZoneUi(entering.limitMph, null, false)
         }
@@ -213,12 +276,12 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         val finished = near(loc, z.ends, 60.0) || zoneDistM > 40_000 || now - zoneStartMs > 45 * 60_000L
         if (finished) {
             zonesDone[z.id] = now; zone = null
-            if (s.cameraAlerts) announcer.say("End of average speed check.", Priority.SAFETY)
+            if (s.cameraAlerts) announcer.say(com.gobshite.satnav.voice.Phrases.ZONE_END, Priority.SAFETY)
             return null
         }
         if (over && now - zoneWarnMs > 45_000L && s.speedWarnings) {
             zoneWarnMs = now
-            announcer.say("Average speed ${avg!!.roundToInt()}. Limit $lim.", Priority.SAFETY)
+            announcer.sayParts(listOf(com.gobshite.satnav.voice.Phrases.ZONE_OVER, com.gobshite.satnav.voice.Phrases.limitShort(lim!!)), Priority.SAFETY)
         }
         return ZoneUi(lim, avg?.roundToInt(), over)
     }
@@ -244,13 +307,22 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
                 .distinctUntilChanged { a, b -> a.second == b.second }
                 .collect { (s, _) -> applyVoice(s) }
         }
-        // Grab the regional voices pack automatically on Wi-Fi (it.s ~80 MB).
+        // Grab the voices automatically on Wi-Fi (quick pack ~80 MB, natural voices ~100 MB).
         viewModelScope.launch {
-            val pack = PiperCatalogue.info(PiperCatalogue.PACK_ID)
             val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
-            if (!app.downloads.isInstalled(pack) && cm != null && !cm.isActiveNetworkMetered && cm.activeNetwork != null) {
-                app.downloads.download(pack)
-            }
+            val wifi = cm != null && !cm.isActiveNetworkMetered && cm.activeNetwork != null
+            val pack = PiperCatalogue.info(PiperCatalogue.PACK_ID)
+            if (wifi && !app.downloads.isInstalled(pack)) app.downloads.download(pack)
+            val natural = PiperCatalogue.info(PiperCatalogue.NATURAL_ID)
+            kotlinx.coroutines.delay(1500)
+            if (wifi && settings.value.voiceStyle != VoiceStyle.REGIONAL && !app.downloads.isInstalled(natural)) app.downloads.download(natural)
+        }
+        // As soon as a route is on screen, get its directions ready in the natural voice.
+        viewModelScope.launch {
+            app.navigation.state
+                .map { st -> when (st) { is NavState.Navigating -> st.route; is NavState.Previewing -> st.routes.getOrNull(st.selected); else -> null } }
+                .distinctUntilChanged()
+                .collect { route -> if (route != null) app.router.prerenderRoute(app.navigation.routePhrases(route)) }
         }
         viewModelScope.launch {
             roads.status.collect { st -> _state.update { it.copy(roadDataStatus = st) } }
@@ -292,9 +364,12 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         val camera = if (s.cameraAlerts) withContext(Dispatchers.Default) { roads.cameraAhead(loc.latitude, loc.longitude, heading) } else null
 
         val zoneUi = trackZone(loc, s, now)
+        refreshReports(loc, now)
+        val reportUi = reportAhead(loc, heading, now)
         _state.update {
             it.copy(
                 zone = zoneUi,
+                reportAhead = reportUi,
                 hasFix = true,
                 location = loc,
                 speedMph = mph?.roundToInt(),
@@ -325,7 +400,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
                 val previous = announcedLimit
                 announcedLimit = limitMph
                 if (s.limitChangeAlerts && previous != null) {
-                    announcer.say("Speed limit $limitMph.", Priority.SAFETY)
+                    announcer.say(com.gobshite.satnav.voice.Phrases.limit(limitMph), Priority.SAFETY)
                     if (limitMph < previous) joke(Situation.LIMIT_DROP, s, now, force = true)
                 }
             }
@@ -334,7 +409,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         // --- Safety: over the limit ---
         if (over && now - lastOverWarningMs > 30_000L) {
             lastOverWarningMs = now
-            announcer.say("Speed limit $limitMph. You're doing ${mph?.roundToInt()}.", Priority.SAFETY)
+            announcer.sayParts(listOfNotNull(com.gobshite.satnav.voice.Phrases.limit(limitMph!!), mph?.roundToInt()?.let { com.gobshite.satnav.voice.Phrases.doing(it) }), Priority.SAFETY)
             joke(Situation.OVER_LIMIT, s, now, force = true)
         }
 
@@ -342,8 +417,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         if (camera != null && camera.distanceM < 550 && camera.camera.id != announcedCameraId) {
             announcedCameraId = camera.camera.id
             val yards = (Geo.metresToYards(camera.distanceM) / 50).roundToInt() * 50
-            val limitText = camera.camera.maxspeedMph?.let { ", limit $it" } ?: ""
-            announcer.say("Speed camera in $yards yards$limitText.", Priority.SAFETY)
+            announcer.sayParts(listOfNotNull(com.gobshite.satnav.voice.Phrases.cameraIn(yards.coerceAtLeast(50)), camera.camera.maxspeedMph?.let { com.gobshite.satnav.voice.Phrases.limitShort(it) }), Priority.SAFETY)
             joke(Situation.CAMERA, s, now, force = true)
         }
 

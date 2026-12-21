@@ -72,6 +72,7 @@ fun DriveScreen(
     onEnd: () -> Unit,
     onSetAvoid: (Boolean, Boolean) -> Unit,
     onToggleFavourite: (Place) -> Unit,
+    onReport: (com.gobshite.satnav.reports.ReportKind) -> Unit = {},
 ) {
     var recentre by remember { mutableIntStateOf(0) }
 
@@ -120,14 +121,28 @@ fun DriveScreen(
             }
             state.camera?.let { CameraBar(it.distanceM, it.camera.maxspeedMph, barMod) }
             state.zone?.let { ZoneBar(it, barMod) }
+            state.reportAhead?.let { ReportBar(it, barMod) }
             StatusLine(state)
+            state.reportMessage?.let {
+                Text(it, color = GColors.Ok, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                    modifier = barMod.clip(StripShape).background(Glass).padding(horizontal = 16.dp, vertical = 10.dp))
+            }
             Spacer(Modifier.weight(1f))
 
             if (preview != null) {
                 RoutePreviewSheet(preview, settings, onSelectRoute, onStart, onEnd, onSetAvoid, barMod)
             } else {
-                Row(barMod, horizontalArrangement = Arrangement.End) {
-                    GhostIcon(Icons.Filled.LocationOn, "Re-centre map", GColors.Accent) { recentre++ }
+                var reporting by remember { androidx.compose.runtime.mutableStateOf(false) }
+                Row(barMod, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (reporting) {
+                        ReportChoice("Police", GColors.Accent, Modifier.weight(1f)) { reporting = false; onReport(com.gobshite.satnav.reports.ReportKind.POLICE) }
+                        ReportChoice("Speed van", GColors.Amber, Modifier.weight(1f)) { reporting = false; onReport(com.gobshite.satnav.reports.ReportKind.MOBILE_CAMERA) }
+                        ReportChoice("✕", GColors.TextDim, Modifier.width(56.dp)) { reporting = false }
+                    } else {
+                        ReportChoice("Report", GColors.Amber, Modifier.width(110.dp)) { reporting = true }
+                        Spacer(Modifier.weight(1f))
+                        GhostIcon(Icons.Filled.LocationOn, "Re-centre map", GColors.Accent) { recentre++ }
+                    }
                 }
                 BottomStrip(state, navigating, onOpenSearch, onOpenMenu, onEnd, barMod)
             }
@@ -301,6 +316,32 @@ private fun CameraBar(distanceM: Double, limit: Int?, modifier: Modifier) {
         Spacer(Modifier.width(10.dp))
         Text("Speed camera", color = GColors.Amber, fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.weight(1f))
         Text("$yards yd" + (limit?.let { " · $it" } ?: ""), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+    }
+}
+
+@Composable
+private fun ReportChoice(label: String, colour: Color, modifier: Modifier, onClick: () -> Unit) {
+    Text(
+        label, color = colour, fontWeight = FontWeight.Black, fontSize = 17.sp, textAlign = TextAlign.Center,
+        modifier = modifier.clip(StripShape).background(Glass).border(1.5.dp, colour, StripShape)
+            .clickable(onClick = onClick).padding(vertical = 14.dp),
+    )
+}
+
+@Composable
+private fun ReportBar(r: com.gobshite.satnav.drive.ReportAheadUi, modifier: Modifier) {
+    val police = r.kind == com.gobshite.satnav.reports.ReportKind.POLICE
+    val colour = if (police) GColors.Accent else GColors.Amber
+    val yards = (Geo.metresToYards(r.distanceM) / 10).roundToInt() * 10
+    Row(
+        modifier.clip(StripShape).background(Glass).border(1.5.dp, colour, StripShape)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (police) "🚓" else "📷", fontSize = 22.sp)
+        Spacer(Modifier.width(10.dp))
+        Text(if (police) "Police reported" else "Speed van reported", color = colour, fontWeight = FontWeight.Black, fontSize = 17.sp, modifier = Modifier.weight(1f))
+        Text("$yards yd · ${r.minutesAgo} min ago", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 

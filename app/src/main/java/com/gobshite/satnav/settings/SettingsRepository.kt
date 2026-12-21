@@ -33,7 +33,7 @@ data class AppSettings(
     val voiceName: String = "",
     /** Give each character its own voice from the quick voices pack. */
     val matchVoice: Boolean = true,
-    val voiceStyle: com.gobshite.satnav.voice.VoiceStyle = com.gobshite.satnav.voice.VoiceStyle.REGIONAL,
+    val voiceStyle: com.gobshite.satnav.voice.VoiceStyle = com.gobshite.satnav.voice.VoiceStyle.NATURAL,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
