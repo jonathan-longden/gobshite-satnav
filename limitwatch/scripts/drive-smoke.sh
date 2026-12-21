@@ -26,11 +26,11 @@ tap "I understand" || exit 1
 sleep 3; tap "Start" || exit 1
 n=0
 if [ -n "$ROUTE" ] && [ -s "$ROUTE" ]; then
-  grep -v '^#' "$ROUTE" | while read lo la kn; do
+  { grep -v '^#' "$ROUTE"; grep -v '^#' "$ROUTE" | tac; } | while read lo la kn; do
     adb emu geo fix $lo $la 50 8 $kn >/dev/null
     n=$((n+1)); sleep 1
     if [ $n -eq 30 ] || [ $n -eq 60 ]; then timeout 60 adb exec-out screencap -p > smoke/2-driving-$n.png; fi
-    if [ $((n % 3)) -eq 0 ] && [ $n -le 96 ]; then shot $n; fi
+    if [ $((n % 3)) -eq 0 ] && [ $n -le 105 ]; then shot $n; fi
     if [ $n -eq 63 ]; then adb shell input keyevent KEYCODE_HOME; fi
     if [ $n -eq 75 ]; then adb shell cmd statusbar expand-notifications; fi
     if [ $n -eq 87 ]; then cp smoke/frames/087.png smoke/5-background-notification.png 2>/dev/null; adb shell cmd statusbar collapse; fi
