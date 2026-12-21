@@ -23,7 +23,7 @@ shot() { timeout 30 adb exec-out screencap -p > "smoke/frames/$(printf %03d $1).
 adb shell am start -n $APP/.MainActivity >/dev/null; sleep 6
 timeout 60 adb exec-out screencap -p > smoke/1-notice.png
 tap "I understand" || exit 1
-sleep 3; tap "Start" || exit 1
+sleep 3; tap "START" || exit 1
 n=0
 if [ -n "$ROUTE" ] && [ -s "$ROUTE" ]; then
   while read -u 3 lo la kn; do
