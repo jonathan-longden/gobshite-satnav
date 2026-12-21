@@ -46,6 +46,7 @@ class GobshiteApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        StallWatchdog.start()
         MapLibre.getInstance(this)
         settingsRepository = SettingsRepository(this)
         locationRepository = LocationRepository(this)
