@@ -1,0 +1,64 @@
+name: Limit Watch speed limit data
+
+# Builds the UK speed-limit packs from OpenStreetMap and publishes them on the
+# "limitwatch-data" release, where the app downloads them. Runs monthly.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 2 * *"
+  push:
+    branches: [ limit-watch ]
+    paths: [ "limitwatch/data/**", ".github/workflows/limitwatch-data.yml" ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: limitwatch-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install --quiet osmium
+
+      - name: Download Great Britain from Geofabrik (OpenStreetMap, ODbL)
+        run: |
+          curl -sSfL --retry 3 -o gb.osm.pbf https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf
+          ls -lh gb.osm.pbf
+
+      - name: Keep only roads and speed cameras
+        run: |
+          osmium tags-filter gb.osm.pbf \
+            w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,service,motorway_link,trunk_link,primary_link,secondary_link,tertiary_link,road \
+            n/highway=speed_camera -o roads.osm.pbf
+          rm gb.osm.pbf
+          ls -lh roads.osm.pbf
+
+      - name: Build packs
+        env:
+          LW_IDX: sparse_mem_array
+        run: |
+          python3 limitwatch/data/build_packs.py roads.osm.pbf packs
+          du -sh packs
+          ls packs | wc -l
+
+      - name: Publish to the limitwatch-data release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view limitwatch-data >/dev/null 2>&1 || \
+            gh release create limitwatch-data --title "Limit Watch speed limit data" \
+              --notes "UK speed limits and fixed cameras for the Limit Watch app. Data © OpenStreetMap contributors, available under the Open Database Licence (ODbL)." \
+              --target "${{ github.sha }}" --latest=false
+          cd packs
+          # Upload in batches; --clobber replaces last month's files.
+          ls c_*.bin | xargs -n 40 gh release upload limitwatch-data --clobber
+          gh release upload limitwatch-data index.json --clobber
