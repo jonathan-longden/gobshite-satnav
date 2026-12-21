@@ -1,7 +1,9 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- UK speed-limit roundel with a neon speed sweep -->
+    <!-- Retro speedo: amber dial arc around a UK speed-limit roundel -->
+    <path android:strokeColor="#FF2B3A5E" android:strokeWidth="4" android:pathData="M26.3,70A32,32 0,1 1,81.7 70"/>
+    <path android:strokeColor="#FFFCA311" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M26.3,70A32,32 0,0 1,54 22"/>
     <path android:fillColor="#FFFFFFFF" android:pathData="M54,26A28,28 0,1 0,54 82A28,28 0,1 0,54 26Z"/>
     <path android:fillColor="#FFD71920" android:pathData="M54,26A28,28 0,1 0,54 82A28,28 0,1 0,54 26ZM54,32.5A21.5,21.5 0,1 1,54 75.5A21.5,21.5 0,1 1,54 32.5Z"/>
-    <path android:fillColor="#FF05070A" android:pathData="M42,46h10v3.5h-6.2v3.3c0.9,-0.6 2,-0.9 3.2,-0.9c3.6,0 5.8,2.4 5.8,5.9c0,3.7 -2.6,6.2 -6.4,6.2c-3.4,0 -5.9,-1.9 -6.3,-4.9l3.8,-0.7c0.3,1.5 1.2,2.3 2.5,2.3c1.6,0 2.6,-1.1 2.6,-2.8c0,-1.8 -1.1,-2.8 -2.7,-2.8c-1.1,0 -2,0.5 -2.6,1.3l-3.7,-0.6z"/>
-    <path android:fillColor="#FF05070A" android:pathData="M64.2,45.6c4,0 6.3,3.3 6.3,9.2c0,5.9 -2.3,9.2 -6.3,9.2c-4,0 -6.3,-3.3 -6.3,-9.2c0,-5.9 2.3,-9.2 6.3,-9.2zM64.2,49.2c-1.5,0 -2.3,1.8 -2.3,5.6c0,3.8 0.8,5.6 2.3,5.6c1.5,0 2.3,-1.8 2.3,-5.6c0,-3.8 -0.8,-5.6 -2.3,-5.6z"/>
+    <path android:fillColor="#FF14213D" android:pathData="M42,46h10v3.5h-6.2v3.3c0.9,-0.6 2,-0.9 3.2,-0.9c3.6,0 5.8,2.4 5.8,5.9c0,3.7 -2.6,6.2 -6.4,6.2c-3.4,0 -5.9,-1.9 -6.3,-4.9l3.8,-0.7c0.3,1.5 1.2,2.3 2.5,2.3c1.6,0 2.6,-1.1 2.6,-2.8c0,-1.8 -1.1,-2.8 -2.7,-2.8c-1.1,0 -2,0.5 -2.6,1.3l-3.7,-0.6z"/>
+    <path android:fillColor="#FF14213D" android:pathData="M64.2,45.6c4,0 6.3,3.3 6.3,9.2c0,5.9 -2.3,9.2 -6.3,9.2c-4,0 -6.3,-3.3 -6.3,-9.2c0,-5.9 2.3,-9.2 6.3,-9.2zM64.2,49.2c-1.5,0 -2.3,1.8 -2.3,5.6c0,3.8 0.8,5.6 2.3,5.6c1.5,0 2.3,-1.8 2.3,-5.6c0,-3.8 -0.8,-5.6 -2.3,-5.6z"/>
 </vector>

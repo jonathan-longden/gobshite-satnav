@@ -27,6 +27,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -48,12 +54,15 @@ class LimitWatchApp : Application() {
     }
 }
 
-private val Bg = Color(0xFF05070A)
-private val Panel = Color(0xFF10151C)
-private val Neon = Color(0xFF00E5FF)
-private val Lime = Color(0xFF7CFF6B)
-private val Danger = Color(0xFFFF3B3B)
-private val Dim = Color(0xFF8A96A3)
+// Retro dashboard look: navy dash, amber instrument lights, cream dial.
+private val Bg = Color(0xFF14213D)
+private val Panel = Color(0xFF1C2B4F)
+private val Neon = Color(0xFFFCA311)      // amber
+private val Lime = Color(0xFFFFD166)      // soft amber for "in 300 yd"
+private val Danger = Color(0xFFFF4D4D)
+private val Dim = Color(0xFF9AA6C2)
+private val Cream = Color(0xFFF4EBD0)
+private val Bezel = Color(0xFF2B3A5E)
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LimitWatchApp
@@ -65,7 +74,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Neon, background = Bg, surface = Panel)) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Neon, onPrimary = Bg, background = Bg, surface = Panel, secondaryContainer = Panel, onSecondaryContainer = Neon, outline = Neon)) {
                 var screen by remember { mutableStateOf(if (app.settings.acceptedNotice) "drive" else "notice") }
                 Surface(Modifier.fillMaxSize(), color = Bg) {
                     when (screen) {
@@ -101,13 +110,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Notice(onOk: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(28.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-        Text("Limit Watch", color = Neon, fontSize = 34.sp, fontWeight = FontWeight.Black)
+        Text("Limit Watch", color = Neon, fontSize = 36.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif)
         Spacer(Modifier.height(16.dp))
-        Text("Speed limits come from OpenStreetMap, a map made by volunteers. Most UK roads are covered, but some limits are missing or out of date, and temporary limits (roadworks, variable motorway signs) aren't included.", color = Color.White, fontSize = 17.sp)
+        Text("Speed limits come from OpenStreetMap, a map made by volunteers. Most UK roads are covered, but some limits are missing or out of date, and temporary limits (roadworks, variable motorway signs) aren't included.", color = Cream, fontSize = 17.sp)
         Spacer(Modifier.height(12.dp))
-        Text("Always obey the road signs. Set up the app before you drive and don't touch your phone while driving.", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("Always obey the road signs. Set up the app before you drive and don't touch your phone while driving.", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(28.dp))
-        Button(onClick = onOk, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Neon, contentColor = Color.Black)) {
+        Button(onClick = onOk, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Neon, contentColor = Bg)) {
             Text("I understand", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -119,44 +128,87 @@ private fun DriveScreen(app: LimitWatchApp, onStart: () -> Unit, onStop: () -> U
     val shop by app.shop.state.collectAsStateWithLifecycle()
     BoxWithConstraints(Modifier.fillMaxSize().background(if (s.over) Danger.copy(alpha = 0.18f) else Bg).padding(16.dp)) {
         val landscape = maxWidth > maxHeight
-        val signSize = if (landscape) (maxHeight * 0.5f) else (maxWidth * 0.42f)
+        val signSize = if (landscape) (maxHeight * 0.4f) else (maxWidth * 0.32f)
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("LIMIT WATCH", color = Neon, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp, modifier = Modifier.weight(1f))
+                Text("LIMIT WATCH", color = Neon, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
                 Text("⚙", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable { onSettings() }.padding(8.dp))
             }
             Spacer(Modifier.weight(0.3f))
             if (landscape) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Speed(s, 140)
+                    Gauge(s, maxHeight * 0.62f)
                     LimitBlock(s, signSize, shop.pro)
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Speed(s, 150)
-                    Spacer(Modifier.height(18.dp))
+                    Gauge(s, maxWidth * 0.78f)
+                    Spacer(Modifier.height(6.dp))
                     LimitBlock(s, signSize, shop.pro)
                 }
             }
             Spacer(Modifier.weight(0.4f))
-            if (s.road.isNotEmpty()) Text(s.road, color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (s.road.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(s.road, color = Cream, fontSize = 17.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
+                    modifier = Modifier.background(Panel, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp))
+            }
             if (s.status.isNotEmpty()) Text(s.status, color = Dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { if (s.running) onStop() else onStart() },
                 modifier = Modifier.fillMaxWidth().height(60.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (s.running) Panel else Neon, contentColor = if (s.running) Color.White else Color.Black),
-            ) { Text(if (s.running) "Stop" else "Start", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                shape = RoundedCornerShape(14.dp),
+                border = if (s.running) androidx.compose.foundation.BorderStroke(2.dp, Neon) else null,
+                colors = ButtonDefaults.buttonColors(containerColor = if (s.running) Bg else Neon, contentColor = if (s.running) Neon else Bg),
+            ) { Text(if (s.running) "STOP" else "START", fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp) }
         }
     }
 }
 
+/** A classic-car speedo: cream dial, 0-90 mph, amber sweep, red zone above the limit, digital readout. */
 @Composable
-private fun Speed(s: DriveState, size: Int) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(s.speedMph?.toString() ?: "--", color = if (s.over) Danger else Color.White, fontSize = size.sp, fontWeight = FontWeight.Black, lineHeight = size.sp)
-        Text("mph", color = Dim, fontSize = 18.sp, letterSpacing = 2.sp)
+private fun Gauge(s: DriveState, size: Dp) {
+    val tm = rememberTextMeasurer()
+    val mph = s.speedMph
+    val lim = s.limit?.takeIf { it > 0 && !s.limitNational }
+    Box(Modifier.size(size), contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.size(size)) {
+            val c = center
+            val r = this.size.minDimension / 2
+            val start = 150f; val sweep = 240f; val max = 90f
+            fun ang(v: Float) = start + sweep * (v.coerceIn(0f, max) / max)
+            drawCircle(Bezel, r)
+            drawCircle(Color(0xFF0E1830), r * 0.93f)
+            val band = r * 0.09f
+            val arcR = r * 0.80f
+            val tl = Offset(c.x - arcR, c.y - arcR); val sz = androidx.compose.ui.geometry.Size(arcR * 2, arcR * 2)
+            drawArc(Color(0xFF26365C), start, sweep, false, tl, sz, style = Stroke(band, cap = StrokeCap.Butt))
+            if (lim != null) drawArc(Danger.copy(alpha = 0.55f), ang(lim.toFloat()), start + sweep - ang(lim.toFloat()), false, tl, sz, style = Stroke(band))
+            if (mph != null) drawArc(if (s.over) Danger else Neon, start, ang(mph.toFloat()) - start, false, tl, sz, style = Stroke(band))
+            for (v in 0..90 step 5) {
+                val a = Math.toRadians(ang(v.toFloat()).toDouble())
+                val major = v % 10 == 0
+                val r1 = r * 0.68f; val r2 = if (major) r * 0.58f else r * 0.63f
+                drawLine(Cream, Offset(c.x + r1 * cos(a).toFloat(), c.y + r1 * sin(a).toFloat()), Offset(c.x + r2 * cos(a).toFloat(), c.y + r2 * sin(a).toFloat()), strokeWidth = if (major) r * 0.022f else r * 0.012f)
+                if (major && v % 20 == 0) {
+                    val lr = r * 0.46f
+                    val t = tm.measure(v.toString(), TextStyle(color = Cream, fontSize = (r * 0.085f / density).sp, fontFamily = FontFamily.Serif))
+                    drawText(t, topLeft = Offset(c.x + lr * cos(a).toFloat() - t.size.width / 2, c.y + lr * sin(a).toFloat() - t.size.height / 2))
+                }
+            }
+            if (mph != null) {
+                val a = Math.toRadians(ang(mph.toFloat()).toDouble())
+                drawLine(if (s.over) Danger else Color(0xFFFF6B35), c, Offset(c.x + r * 0.70f * cos(a).toFloat(), c.y + r * 0.70f * sin(a).toFloat()), strokeWidth = r * 0.03f, cap = StrokeCap.Round)
+            }
+            drawCircle(Bezel, r * 0.07f)
+            drawCircle(Neon, r * 0.035f)
+        }
+        Column(Modifier.padding(top = size * 0.62f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.background(Color(0xFF0A1122), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 2.dp)) {
+                Text(mph?.toString() ?: "--", color = if (s.over) Danger else Neon, fontSize = (size.value * 0.17f).sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, lineHeight = (size.value * 0.19f).sp)
+            }
+            Text("MPH", color = Dim, fontSize = 13.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 2.dp))
+        }
     }
 }
 
@@ -226,12 +278,12 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
 
     Column(Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState())) {
         Text("‹ Back", color = Neon, fontSize = 18.sp, modifier = Modifier.clickable { onBack() }.padding(vertical = 8.dp))
-        Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+        Text("Settings", color = Cream, fontSize = 28.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif)
 
         if (!shop.pro) Card(Modifier.fillMaxWidth().padding(vertical = 14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Limit Watch Pro", color = Neon, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Next limit ahead with distance • spoken warnings • speed cameras • keeps working with the screen off. One payment, yours to keep.", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
+                Text("Next limit ahead with distance • spoken warnings • speed cameras • keeps working with the screen off. One payment, yours to keep.", color = Cream, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
                 if (shop.price != null) Button(onClick = { app.shop.buy(activity) }, colors = ButtonDefaults.buttonColors(containerColor = Neon, contentColor = Color.Black)) { Text("Unlock for ${shop.price}", fontWeight = FontWeight.Bold) }
                 Text("Restore purchase", color = Dim, modifier = Modifier.clickable { app.shop.restore() }.padding(top = 10.dp))
             }
@@ -243,7 +295,7 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
         Toggle("Beeps", beeps) { beeps = it; st.beeps = it }
         Toggle("Speed cameras", cams) { cams = it; st.cameras = it }
         Toggle("Keep screen on while driving", screen) { screen = it; st.keepScreenOn = it }
-        Text("Warn me when I'm over the limit by", color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(top = 12.dp))
+        Text("Warn me when I'm over the limit by", color = Cream, fontSize = 16.sp, modifier = Modifier.padding(top = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             for (v in listOf(0, 1, 2, 3, 5)) FilterChip(selected = tol == v, onClick = { tol = v; st.tolerance = v }, label = { Text(if (v == 0) "Any" else "$v mph") })
         }
@@ -253,7 +305,7 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
         Text(
             if (data.cellsTotal == 0) "Speed limits download automatically for the area you're in."
             else "${data.cellsOnPhone} of ${data.cellsTotal} areas on your phone (${mb(data.bytesOnPhone)} of ${mb(data.bytesTotal)}). Data from ${data.built}.",
-            color = Color.White, fontSize = 15.sp,
+            color = Cream, fontSize = 15.sp,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
             OutlinedButton(onClick = {
@@ -276,7 +328,7 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
 
 @Composable private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Text(label, color = Cream, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Switch(checked = value, onCheckedChange = onChange)
     }
 }
