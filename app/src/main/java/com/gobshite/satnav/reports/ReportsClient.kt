@@ -10,7 +10,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -47,7 +46,7 @@ class ReportsClient(context: Context) {
                 RoadReport(
                     o.getLong("id"), kind, o.getDouble("lat"), o.getDouble("lon"),
                     if (o.isNull("heading")) null else o.getDouble("heading"),
-                    runCatching { Instant.parse(o.getString("created_at").replace(" ", "T").let { if (it.endsWith("Z") || it.contains('+')) it else it + "Z" }).toEpochMilli() }.getOrDefault(System.currentTimeMillis()),
+                    runCatching { java.time.OffsetDateTime.parse(o.getString("created_at")).toInstant().toEpochMilli() }.getOrDefault(System.currentTimeMillis()),
                 )
             }
         }
