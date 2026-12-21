@@ -92,6 +92,8 @@ data class PiperVoiceUi(
 
 /** Downloads, unpacks and deletes voice models. Shared by all engines. */
 class VoiceDownloads(private val context: Context, private val scope: CoroutineScope) {
+    // Must come first: the catalogue below uses it while being built.
+    private val installedCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val _catalogue = MutableStateFlow(PiperCatalogue.voices.map { PiperVoiceUi(it, isInstalled(it), null, null) })
     val catalogue: StateFlow<List<PiperVoiceUi>> = _catalogue.asStateFlow()
 
@@ -102,7 +104,6 @@ class VoiceDownloads(private val context: Context, private val scope: CoroutineS
 
     fun dir(info: PiperVoiceInfo) = File(context.filesDir, "voices/${info.id}")
     /** Installed only if the files on the phone are the version this app expects (old fp16 downloads don't count). */
-    private val installedCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     fun isInstalled(info: PiperVoiceInfo): Boolean = installedCache.getOrPut(info.id) {
         File(dir(info), "ok").let { it.exists() && it.readText().trim() == info.archive }
     }
