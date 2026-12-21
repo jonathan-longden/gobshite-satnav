@@ -95,6 +95,6 @@ class OverpassClient(
 
     companion object {
         const val DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter"
-        const val USER_AGENT = "GobshiteSatNav/0.3 (Android; development build)"
+        const val USER_AGENT = "MouthyMaps/0.8 (Android; development build)"
     }
 }

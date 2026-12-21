@@ -1,4 +1,4 @@
-# Gobshite Sat Nav — status tracker
+# Mouthy Maps (formerly Gobshite Sat Nav) — status tracker
 
 _Last updated: 11 Dec 2026 — version 0.4.0 (Stages 1–4)_
 
@@ -16,7 +16,7 @@ _Last updated: 11 Dec 2026 — version 0.4.0 (Stages 1–4)_
   - Spoken limit-change and over-limit warnings.
   - Voice engine: provider interface + Android TTS (best offline en-GB voice), priority queue
     (Safety > Navigation > Comedy; comedy never interrupts).
-  - 12 personalities with honest "script style, not authentic accent" labelling.
+  - 8 characters (Grumpy Cabbie, Your Nan, Driving Instructor, Hype Man, The Butler, Nervous Passenger, Football Commentator, Moody Teenager). No accents or regional impressions.
   - Comedy engine: Clean / Cheeky / Sweary / Unfiltered, dark-humour 0–3, frequency Off/Rare/Normal/Often,
     situations: journey start, chatter, over limit, camera, limit drop, traffic stop
     (+ missed turn, roadworks, arrival ready for Stages 4–5). Comedy muted while any warning is live.
@@ -53,4 +53,4 @@ _Last updated: 11 Dec 2026 — version 0.4.0 (Stages 1–4)_
 - Routing and search use free public test servers (fair use, no uptime guarantee). Must move to
   our own Valhalla/Photon before Play launch. Northern Ireland postcodes need a commercial licence.
 - "Avoid motorways/tolls" is a strong preference, not an absolute ban, where no other route exists.
-- Personalities are wording styles on a standard UK voice, not real regional accents.
+- Characters are about attitude and wording, not accents. Renamed to Mouthy Maps in v0.8 (app id io.github.jonathanlongden.mouthymaps).

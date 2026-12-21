@@ -35,7 +35,7 @@ class NavigationService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle("Navigating to $destination")
-            .setContentText("Gobshite Sat Nav is guiding you. Eyes on the road.")
+            .setContentText("Mouthy Maps is guiding you. Eyes on the road.")
             .setOngoing(true)
             .setContentIntent(open)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)

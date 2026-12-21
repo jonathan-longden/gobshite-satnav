@@ -41,23 +41,23 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk GobshiteSatNav-build-${{ github.run_number }}.apk
-          cp app/build/outputs/apk/release/app-release.apk GobshiteSatNav.apk
+          cp app/build/outputs/apk/release/app-release.apk MouthyMaps-build-${{ github.run_number }}.apk
+          cp app/build/outputs/apk/release/app-release.apk MouthyMaps.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GobshiteSatNav-apk
-          path: GobshiteSatNav-build-*.apk
+          name: MouthyMaps-apk
+          path: MouthyMaps-build-*.apk
 
       # A release page is the easiest place to download the APK from a phone.
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Test build ${{ github.run_number }}
+          name: Mouthy Maps test build ${{ github.run_number }}
           # Marked "latest" so this permanent link always gives the newest build:
-          # https://github.com/jonathan-longden/gobshite-satnav/releases/latest/download/GobshiteSatNav.apk
+          # https://github.com/jonathan-longden/gobshite-satnav/releases/latest/download/MouthyMaps.apk
           prerelease: false
           make_latest: true
           files: |
-            GobshiteSatNav-build-*.apk
-            GobshiteSatNav.apk
+            MouthyMaps-build-*.apk
+            MouthyMaps.apk

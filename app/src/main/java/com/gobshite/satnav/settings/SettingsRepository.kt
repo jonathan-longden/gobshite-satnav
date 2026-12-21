@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 enum class NightMode(val label: String) { NIGHT("Dark (recommended)"), DAY("Light"), AUTO("Auto — light 7am to 7pm") }
 
 data class AppSettings(
-    val personality: Personality = Personality.GRUMPY_NORTHERN,
+    val personality: Personality = Personality.GRUMPY_CABBIE,
     val voiceEnabled: Boolean = true,
     val comedyLevel: ComedyLevel = ComedyLevel.CHEEKY,
     val darkness: Int = 1,
@@ -31,7 +31,7 @@ data class AppSettings(
     val avoidTolls: Boolean = false,
     /** Empty = automatic (most natural UK voice). */
     val voiceName: String = "",
-    /** Use the regional voices pack speaker that matches the personality. */
+    /** Give each character its own voice from the quick voices pack. */
     val matchVoice: Boolean = true,
     val voiceStyle: com.gobshite.satnav.voice.VoiceStyle = com.gobshite.satnav.voice.VoiceStyle.REGIONAL,
 )

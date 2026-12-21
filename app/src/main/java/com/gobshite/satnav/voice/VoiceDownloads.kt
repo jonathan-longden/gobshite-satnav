@@ -42,14 +42,14 @@ object PiperCatalogue {
 
     val voices = listOf(
         PiperVoiceInfo(
-            PACK_ID, "Regional voices pack",
-            "Voices of real people from around Britain — Yorkshire, Newcastle, Birmingham, Nottingham, London, Essex, Scotland and more. Fast enough for directions.",
+            PACK_ID, "Quick voices pack",
+            "A different real British voice for each character. Fast enough for directions.",
             "vits-piper-en_GB-vctk-medium", 80,
             "Piper VCTK voice, CSTR VCTK Corpus (University of Edinburgh), CC BY 4.0",
         ),
         PiperVoiceInfo(
             NATURAL_ID, "Natural British voices",
-            "Much more natural-sounding — George, Lewis, Emma and Isabella — but standard British accents, and slower to speak.",
+            "Much more natural-sounding: George, Lewis, Emma and Isabella. Slower to speak, so directions come a little earlier.",
             "kokoro-int8-en-v0_19", 103,
             "Kokoro-82M by hexgrad, Apache 2.0",
             ModelType.KOKORO,

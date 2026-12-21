@@ -157,7 +157,7 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         Modifier.fillMaxSize().background(GColors.Background).safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Gobshite Sat Nav", style = MaterialTheme.typography.headlineLarge, color = GColors.Accent)
+        Text("Mouthy Maps", style = MaterialTheme.typography.headlineLarge, color = GColors.Accent)
         Text(
             "I need your location to show your speed, the road's limit and cameras ahead. " +
                 "It stays on your phone, apart from asking OpenStreetMap for the roads around you.",

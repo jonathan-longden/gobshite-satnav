@@ -140,6 +140,6 @@ class ValhallaClient(
 
     companion object {
         const val DEFAULT_ENDPOINT = "https://valhalla1.openstreetmap.de"
-        const val USER_AGENT = "GobshiteSatNav/0.4 (Android; development build)"
+        const val USER_AGENT = "MouthyMaps/0.8 (Android; development build)"
     }
 }

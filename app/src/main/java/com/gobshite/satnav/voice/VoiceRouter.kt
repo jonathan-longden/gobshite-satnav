@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
 enum class VoiceStyle(val label: String, val description: String) {
-    REGIONAL("Regional", "Accents from real people around Britain. Fast — best for directions."),
-    MIXED("Mixed", "Natural voice for jokes (made in advance, so instant). Regional voice for directions."),
+    REGIONAL("Quick", "Voices recorded from real British people. Fast, so best for directions."),
+    MIXED("Mixed", "Natural voice for jokes (made in advance, so instant). Quick voice for directions."),
     NATURAL("Natural everything", "Natural voice for everything. Slower, so turn directions are given earlier."),
 }
 

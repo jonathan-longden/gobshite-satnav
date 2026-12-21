@@ -3,18 +3,14 @@ package com.gobshite.satnav.voice
 import com.gobshite.satnav.comedy.Situation
 
 /**
- * A voice personality. Honest by design: every personality is a SCRIPT STYLE (wording,
- * slang, attitude) spoken by whatever UK English voice the phone has. None of them is an
- * authentic regional accent unless a real accent voice pack is plugged in later.
- *
- * pitch/rate give each one a slightly different delivery on the same voice.
+ * A Mouthy Maps character. Characters are about attitude and wording, not accents:
+ * each one is spoken by a clear British voice, and pitch/rate give each a slightly
+ * different delivery. No impressions of real places or people.
  */
 enum class Personality(
     val displayName: String,
-    /** VCTK speaker id used from the regional voices pack. */
+    /** Speaker id used from the quick voices pack. */
     val speaker: String,
-    /** Who that speaker is, shown in the UI. */
-    val speakerDescription: String,
     /** Kokoro British voice used in Natural/Mixed styles. */
     val naturalVoice: String,
     val tagline: String,
@@ -23,164 +19,132 @@ enum class Personality(
     val openers: List<String>,
     val lines: Map<Situation, List<String>>,
 ) {
-    GRUMPY_NORTHERN(
-        "Grumpy Northern bloke", "p287", "a man from York", "bm_george", "Has seen it all. Liked none of it.", 0.95f, 0.97f,
+    GRUMPY_CABBIE(
+        "Grumpy Cabbie", "p243", "bm_lewis", "Thirty years on the road. Hated every one.", 0.95f, 0.98f,
         listOf("Right.", "Typical.", "Don't start."),
         mapOf(
+            Situation.JOURNEY_START to listOf("Where to, guv? And don't say via the scenic route."),
             Situation.CHATTER to listOf(
-                "Forty years I've been doing this. Nobody ever says thank you.",
+                "I had that bloke from the telly in the back once. Didn't tip either.",
                 "In my day we had maps. Paper ones. And we liked it.",
                 "I'm not saying you're a bad driver. I'm just not saying you're a good one.",
+                "Cyclists. Don't get me started. Too late, I've started.",
             ),
             Situation.OVER_LIMIT to listOf("Slow down. I'm not paying your fine."),
             Situation.TRAFFIC_STOP to listOf("Traffic. Course there is. Course there bloody is."),
+            Situation.MISSED_TURN to listOf("Should've gone left. I'd have gone left. Anyone would've gone left."),
+            Situation.ARRIVAL to listOf("Here we are. Meter says you owe me an apology."),
         ),
     ),
-    YORKSHIRE(
-        "Yorkshire", "p270", "a man from Yorkshire", "bm_lewis", "Says what it thinks. Thinks you're daft.", 0.98f, 0.97f,
-        listOf("Ey up.", "Now then.", "By 'eck."),
+    YOUR_NAN(
+        "Your Nan", "p239", "bf_isabella", "Loves you. Worried sick. Has a mint somewhere.", 1.03f, 0.92f,
+        listOf("Ooh.", "Now then, love.", "Bless you."),
         mapOf(
+            Situation.JOURNEY_START to listOf("Have you been to the toilet? Go now, I'm not stopping."),
             Situation.CHATTER to listOf(
-                "You're driving like petrol's free. It's not. I checked.",
-                "Put the kettle on when we get there, I'm parched.",
-                "I've seen faster queues at a brass band tea interval.",
+                "Are you eating properly? You look thin from in here.",
+                "Your cousin got a promotion. Not that it's a competition, love.",
+                "Do you want a mint? I've got a mint. It's a bit fluffy.",
+                "Have you got a coat? You'll catch your death.",
             ),
-            Situation.OVER_LIMIT to listOf("Steady on, you're not on a rally stage."),
+            Situation.OVER_LIMIT to listOf("Slow down, love, you'll give me palpitations."),
+            Situation.CAMERA to listOf("There's a camera, love. Sit up straight and smile."),
+            Situation.TRAFFIC_STOP to listOf("All these cars. Where's everyone going? It's a weekday."),
+            Situation.ARRIVAL to listOf("We're here. Ring me when you get home. Even though you are home."),
         ),
     ),
-    SCOTTISH(
-        "Scottish", "p285", "a man from Edinburgh", "bm_george", "Weather-hardened. Patience thin.", 0.98f, 1.0f,
-        listOf("Och.", "Right, pal.", "Aye, well."),
+    DRIVING_INSTRUCTOR(
+        "Driving Instructor", "p232", "bm_george", "Mirror. Signal. Disappointment.", 1.0f, 0.95f,
+        listOf("Okay.", "Right then.", "Hmm."),
         mapOf(
+            Situation.JOURNEY_START to listOf("Mirrors, seatbelt, and please, for both our sakes, the handbrake."),
             Situation.CHATTER to listOf(
-                "It's no' raining. Give it ten minutes.",
-                "I've seen glaciers wi' more urgency than this traffic.",
+                "Ten to two on the wheel, please. It's not a bus.",
+                "That would be a minor. That would also be a minor. That's three minors.",
+                "Lovely bit of observation there. Shame it was at a Greggs.",
             ),
-            Situation.OVER_LIMIT to listOf("Ease aff the pedal, ya numpty."),
+            Situation.OVER_LIMIT to listOf("That's a serious fault. Ease off, please."),
+            Situation.CAMERA to listOf("Camera ahead. Pretend I'm the examiner."),
+            Situation.MISSED_TURN to listOf("When I said follow the road ahead, I did mean the one with the turning."),
+            Situation.ARRIVAL to listOf("Pull up on the left when it's safe. I'm afraid I'll have to fail you. Joking. Mostly."),
         ),
     ),
-    GEORDIE(
-        "Geordie", "p286", "a man from Newcastle", "bm_lewis", "Cheerful. Loud. Probably no coat.", 1.02f, 1.02f,
-        listOf("Howay man.", "Why aye.", "Haddaway."),
+    HYPE_MAN(
+        "Hype Man", "p274", "bm_lewis", "Thinks you're a legend. Won't shut up about it.", 1.05f, 1.08f,
+        listOf("Let's go!", "Oh my days!", "Yes!"),
         mapOf(
+            Situation.JOURNEY_START to listOf("Engine on! Legend in the driver's seat! Let's have it!"),
             Situation.CHATTER to listOf(
-                "I've had pints quicker than this journey, like.",
-                "It's only a bit nippy. Windows down, man.",
+                "Look at that steering. Smooth. Like butter. Like buttered butter.",
+                "Best driver on this road. I've checked. Every single one of them.",
+                "You indicated! Did everybody see that? They indicated!",
             ),
-            Situation.OVER_LIMIT to listOf("Calm doon, man, the road's not gannin' anywhere."),
+            Situation.OVER_LIMIT to listOf("Love the energy! Hate the speed. Bring it down, champ."),
+            Situation.TRAFFIC_STOP to listOf("Traffic can't stop us. Well, it literally can. But in spirit!"),
+            Situation.MISSED_TURN to listOf("Missed it! No worries! Champions take the long way!"),
+            Situation.ARRIVAL to listOf("You've arrived! Absolute scenes! Somebody get this driver a trophy!"),
         ),
     ),
-    SCOUSE(
-        "Scouse", "p278", "a man from Cheshire (no Liverpool speaker in the recordings)", "bm_lewis", "Quick wit, quicker opinions.", 1.02f, 1.05f,
-        listOf("Calm down, calm down.", "Ey, la.", "Sound."),
+    THE_BUTLER(
+        "The Butler", "p226", "bm_george", "Impeccably polite. Quietly judging.", 1.0f, 0.94f,
+        listOf("Very good.", "If I may.", "Indeed."),
         mapOf(
+            Situation.JOURNEY_START to listOf("Shall we, sir or madam? I've taken the liberty of lowering my expectations."),
             Situation.CHATTER to listOf(
-                "This traffic's proper boss. I'm being sarcastic, la.",
-                "Nice motor. Shame about who's driving it.",
-            ),
-            Situation.OVER_LIMIT to listOf("Ease off, la, it's not a race."),
-        ),
-    ),
-    COCKNEY(
-        "Cockney", "p243", "a man from London", "bm_george", "Market-stall patter, satnav prices.", 1.0f, 1.05f,
-        listOf("Blimey.", "Oi oi.", "Leave it out."),
-        mapOf(
-            Situation.CHATTER to listOf(
-                "Have a butcher's at this traffic. Diabolical.",
-                "I wouldn't drive like that, but then I ain't got arms, have I.",
-            ),
-            Situation.OVER_LIMIT to listOf("Slow down, guv, this ain't Brands Hatch."),
-        ),
-    ),
-    BRUMMIE(
-        "Brummie", "p256", "a man from Birmingham", "bm_lewis", "Laid back. Lost on Spaghetti Junction.", 0.98f, 0.97f,
-        listOf("Alright, bab.", "Tara-a-bit.", "Ow am ya."),
-        mapOf(
-            Situation.CHATTER to listOf(
-                "This roundabout's got more exits than I've got excuses, bab.",
-                "Fancy a cob when we get there? I fancy a cob.",
-            ),
-            Situation.OVER_LIMIT to listOf("Ease up, bab, you'll have us in a hedge."),
-        ),
-    ),
-    NOTTINGHAM_CHAV(
-        "Nottingham chav", "p259", "a man from Nottingham", "bm_lewis", "Tracksuit, attitude, allergic to indicators.", 1.02f, 1.05f,
-        listOf("Ay up me duck.", "Yer what?", "Bruv.", "Oi oi."),
-        mapOf(
-            Situation.CHATTER to listOf(
-                "This traffic's well peak, me duck.",
-                "Is that a Greggs? Pull over, I'm starvin'.",
-                "Proper mardy driving that, innit.",
-                "Bare roundabouts round 'ere, fam. Every single one of 'em.",
-                "Turn the bass up. Not for me, for the street.",
-            ),
-            Situation.OVER_LIMIT to listOf(
-                "Slow down bruv, you ain't in Fast and Furious.",
-                "Easy, me duck. Points on your licence ain't a flex.",
-            ),
-            Situation.CAMERA to listOf("Camera, me duck. Don't be a donut."),
-            Situation.TRAFFIC_STOP to listOf("We've been sat 'ere longer than the queue at Goose Fair."),
-            Situation.MISSED_TURN to listOf("Bruv. That was the turn. Yer what? Yeah. That one."),
-            Situation.ARRIVAL to listOf("We're 'ere, me duck. Mint."),
-        ),
-    ),
-    WELSH(
-        "Welsh", "p232", "a man from Southern England (no Welsh speaker in the recordings)", "bm_george", "Sing-song, with a sting.", 1.02f, 1.0f,
-        listOf("Duw duw.", "Tidy.", "Now then, butt."),
-        mapOf(
-            Situation.CHATTER to listOf(
-                "We'll be there now in a minute. Which means never, obviously.",
-                "Lovely hills round here. Shame you're not looking at them.",
-            ),
-            Situation.OVER_LIMIT to listOf("Slow down, butt, the hills aren't going anywhere."),
-        ),
-    ),
-    ESSEX(
-        "Essex", "p274", "a man from Essex", "bm_lewis", "Glam, dramatic, judging your trainers.", 1.05f, 1.05f,
-        listOf("Shut up!", "Oh my god.", "Babe."),
-        mapOf(
-            Situation.CHATTER to listOf(
-                "This motor deserves a better driver. Just saying, babe.",
-                "Is that a pothole or my career? Both, probably.",
-            ),
-            Situation.OVER_LIMIT to listOf("Babe. Speed limit. Literally."),
-        ),
-    ),
-    MANCHESTER(
-        "Manchester", "p236", "a woman from Manchester (only women from Manchester in the recordings)", "bf_emma", "Swaggering. Damp.", 1.0f, 1.02f,
-        listOf("Our kid.", "Mint.", "Sound as a pound."),
-        mapOf(
-            Situation.CHATTER to listOf(
-                "It's raining. In Manchester. Who knew.",
-                "Mad for it. The traffic, I mean. It's mad for it.",
-            ),
-            Situation.OVER_LIMIT to listOf("Calm it, our kid, you're not late for the match."),
-        ),
-    ),
-    WEST_COUNTRY(
-        "West Country", "p239", "a woman from South-West England", "bf_isabella", "Unhurried. Deeply unbothered.", 0.98f, 0.94f,
-        listOf("Alright, my lover.", "Proper job.", "Ooh, arr."),
-        mapOf(
-            Situation.CHATTER to listOf(
-                "We'll get there dreckly. Probably.",
-                "Stuck behind a tractor? That's not traffic, that's culture.",
-            ),
-            Situation.OVER_LIMIT to listOf("Steady on, my lover, you'll frighten the cows."),
-        ),
-    ),
-    POSH_ENGLISH(
-        "Posh English", "p226", "a man from Surrey", "bm_george", "Disappointed in you, frightfully.", 1.0f, 0.96f,
-        listOf("I say.", "Good heavens.", "Oh, splendid."),
-        mapOf(
-            Situation.CHATTER to listOf(
+                "A bold choice of lane. Very bold. Entirely wrong, but bold.",
                 "One does find the A-roads frightfully common.",
-                "Mummy would be appalled at this lane discipline.",
+                "I shan't mention the crisps in the footwell. I've mentioned them.",
             ),
-            Situation.OVER_LIMIT to listOf("Do decelerate, darling. Penalty points are terribly vulgar."),
+            Situation.OVER_LIMIT to listOf("Might one suggest a more dignified velocity?"),
+            Situation.MISSED_TURN to listOf("The turning has been missed. I shall pretend it was intentional."),
+            Situation.ARRIVAL to listOf("We have arrived. I shall wait in the car. Forever, apparently."),
+        ),
+    ),
+    NERVOUS_PASSENGER(
+        "Nervous Passenger", "p236", "bf_emma", "Gripping the door handle since 2019.", 1.06f, 1.06f,
+        listOf("Oh god.", "Okay, okay.", "Careful!"),
+        mapOf(
+            Situation.JOURNEY_START to listOf("Are we going? We're going. Okay. I'm fine. I'm totally fine."),
+            Situation.CHATTER to listOf(
+                "Was that a squirrel? It looked at me funny.",
+                "Is that noise the engine or my heart? Both. It's both.",
+                "Do you have to be so close to that lorry? He knows where we live now.",
+            ),
+            Situation.OVER_LIMIT to listOf("Too fast! Too fast! I can see my life flashing before my eyes and it's mostly this car!"),
+            Situation.CAMERA to listOf("Camera! Act normal! Why are you acting normal? That's suspicious!"),
+            Situation.LIMIT_DROP to listOf("Lower limit! Brakes! Gently! But now!"),
+            Situation.ARRIVAL to listOf("We made it. We actually made it. I'm going to lie down in the boot."),
+        ),
+    ),
+    FOOTBALL_COMMENTATOR(
+        "Football Commentator", "p256", "bm_lewis", "Every roundabout is a cup final.", 1.02f, 1.08f,
+        listOf("And here we go!", "Oh, I say!", "Unbelievable!"),
+        mapOf(
+            Situation.JOURNEY_START to listOf("And they're off! A huge crowd here today. Well, it's just me."),
+            Situation.CHATTER to listOf(
+                "Lovely touch at the roundabout there. You won't see better this season.",
+                "The driver's looking sharp. The passenger seat, less so. It's full of receipts.",
+                "Plenty of time left on the clock. Plenty of time to take a wrong turn.",
+            ),
+            Situation.OVER_LIMIT to listOf("Oh, that's a booking, surely! Bring it down, referee's watching!"),
+            Situation.CAMERA to listOf("VAR is checking. Camera ahead. Keep it clean!"),
+            Situation.MISSED_TURN to listOf("Oh, and they've missed it! An open goal! How have they missed that?"),
+            Situation.ARRIVAL to listOf("And it's there! Back of the net! Final whistle!"),
+        ),
+    ),
+    MOODY_TEENAGER(
+        "Moody Teenager", "p270", "bm_lewis", "Embarrassed to be seen with you.", 1.0f, 0.97f,
+        listOf("Ugh.", "Literally.", "Whatever."),
+        mapOf(
+            Situation.JOURNEY_START to listOf("Can you drop me round the corner? Don't let anyone see me."),
+            Situation.CHATTER to listOf(
+                "Can we not listen to this? Anything but this.",
+                "Nobody says that any more. Nobody has ever said that.",
+                "Are we nearly there? Like, actually nearly?",
+            ),
+            Situation.OVER_LIMIT to listOf("Slow down. I'm not dying in a car with you. That would be so embarrassing."),
+            Situation.TRAFFIC_STOP to listOf("This is literally the worst day of my life. Again."),
+            Situation.ARRIVAL to listOf("Finally. Don't wave. Please don't wave."),
         ),
     );
-
-    /** Plain statement of what the user actually hears. Shown in the UI. */
-    val honestyNote: String
-        get() = "Voice recorded from $speakerDescription. Speech is computer-generated from those recordings, so the accent comes through partly, not perfectly."
 }

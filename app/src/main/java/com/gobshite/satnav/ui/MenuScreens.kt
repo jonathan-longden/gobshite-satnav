@@ -169,7 +169,7 @@ private data class MenuItem(val number: Int, val title: String, val subtitle: St
 fun MainMenu(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val items = listOf(
         MenuItem(1, "Navigate", "Postcode or place", Screen.NAVIGATE),
-        MenuItem(2, "Choose your voice", "13 personalities, regional voices", Screen.VOICE),
+        MenuItem(2, "Choose your voice", "8 characters", Screen.VOICE),
         MenuItem(3, "Comedy settings", "Filth, darkness, frequency", Screen.COMEDY),
         MenuItem(4, "Speed settings", "Warnings, tolerance, cameras", Screen.SPEED),
         MenuItem(5, "Map settings", "Dark or light", Screen.MAP),
@@ -226,16 +226,16 @@ fun VoiceScreen(
     var showMore by remember { mutableStateOf(false) }
 
     ScreenScaffold("Choose your voice", onBack) {
-        // Regional voices pack — the main thing.
+        // Quick voices pack — the main thing.
         if (pack != null && !pack.installed) {
-            SectionTitle("Regional voices")
+            SectionTitle("Quick voices")
             Text(pack.info.description, fontSize = 15.sp, modifier = Modifier.padding(bottom = 10.dp))
             val progress = pack.progress
             if (progress != null) {
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = GColors.Accent, trackColor = GColors.SurfaceHigh)
                 Note(if (progress >= 0.95f) "Unpacking…" else "Downloading… ${(progress * 100).roundToInt()}%")
             } else {
-                NeonButton("Download regional voices (${pack.info.sizeMb} MB)", primary = true) { onDownload(pack.info) }
+                NeonButton("Download quick voices (${pack.info.sizeMb} MB)", primary = true) { onDownload(pack.info) }
             }
             pack.error?.let { Text(it, color = GColors.Danger, fontSize = 13.sp) }
             Note("Downloads automatically on Wi-Fi. Until then, your phone's own voice is used.")
@@ -262,26 +262,25 @@ fun VoiceScreen(
                 Note(if (np >= 0.95f) "Unpacking natural voices…" else "Downloading natural voices… ${(np * 100).roundToInt()}%")
             } else {
                 NeonButton("Download natural voices (${natural.info.sizeMb} MB)", primary = true) { onDownload(natural.info) }
-                Note("Best on Wi-Fi. Until it's done, the regional voice is used.")
+                Note("Best on Wi-Fi. Until it's done, the quick voice is used.")
             }
             natural.error?.let { Text(it, color = GColors.Danger, fontSize = 13.sp) }
         }
         if (settings.voiceStyle != VoiceStyle.REGIONAL && natural?.installed == true) {
-            Note("Natural voice for this personality: ${settings.personality.naturalVoice.substringAfter('_').replaceFirstChar { it.uppercase() }}. Jokes are prepared in the background after you change personality — give it a minute or two.")
+            Note("Natural voice for this character: ${settings.personality.naturalVoice.substringAfter('_').replaceFirstChar { it.uppercase() }}. Jokes are prepared in the background after you change character — give it a minute or two.")
         }
 
-        SectionTitle("Personality")
+        SectionTitle("Character")
         RadioList(
             options = Personality.entries.toList(),
             selected = settings.personality,
             label = { it.displayName },
-            sub = { p -> if (usingPack) "${p.tagline}  ·  voice: ${p.speakerDescription}" else p.tagline },
+            sub = { p -> p.tagline },
         ) { p -> onChoosePersonality(p) }
-        if (usingPack) Note(settings.personality.honestyNote)
 
         if (pack?.installed == true) {
             Spacer(Modifier.size(8.dp))
-            SwitchRow("Match voice to personality", "Each personality uses a speaker from its region", settings.matchVoice, onSetMatchVoice)
+            SwitchRow("Own voice per character", "Each character speaks with a different voice", settings.matchVoice, onSetMatchVoice)
         }
         SwitchRow("Voice on", "Off mutes everything, including warnings", settings.voiceEnabled) { v ->
             onChange { it.copy(voiceEnabled = v) }
@@ -292,7 +291,7 @@ fun VoiceScreen(
             modifier = Modifier.clickable { showMore = !showMore }.padding(vertical = 18.dp),
         )
         if (showMore) {
-            if (usingPack) Note("Turn off \"Match voice to personality\" to use one of these for everyone.")
+            if (usingPack) Note("Turn off \"Own voice per character\" to use one of these for everyone.")
             britishVoices.filter { it.info.id != PiperCatalogue.PACK_ID && it.info.id != PiperCatalogue.NATURAL_ID }.forEachIndexed { i, v ->
                 if (i > 0) Hairline()
                 val inUse = !usingPack && settings.voiceName == v.info.settingKey
@@ -317,7 +316,7 @@ fun VoiceScreen(
                 }
             }
             SectionTitle("Phone voices")
-            Note("Generic and often robotic. Only used if you pick one here, or before the regional voices download.")
+            Note("Generic and often robotic. Only used if you pick one here, or before the quick voices download.")
             if (voices.isNotEmpty()) {
                 val auto = VoiceOption("", "Phone's best voice", natural = true, needsInternet = false)
                 val all = listOf(auto) + voices
@@ -331,7 +330,7 @@ fun VoiceScreen(
                 runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
             if (pack?.installed == true) {
-                NeonButton("Delete regional voices pack", modifier = Modifier.padding(top = 12.dp)) { onDelete(pack.info) }
+                NeonButton("Delete quick voices pack", modifier = Modifier.padding(top = 12.dp)) { onDelete(pack.info) }
             }
         }
     }
@@ -405,11 +404,11 @@ fun AboutScreen(onBack: () -> Unit) {
             "Map tiles" to "OpenFreeMap © OpenMapTiles, data from OpenStreetMap.",
             "Speed limits & cameras" to "OpenStreetMap community data via the Overpass API. Not an official or complete camera list. Unknown limits show as '?' — never guessed.",
             "Natural voices" to "Kokoro-82M by hexgrad (Apache 2.0), British voices George, Lewis, Emma and Isabella.",
-            "Regional voices" to "Piper VCTK voice trained on the CSTR VCTK Corpus, University of Edinburgh (CC BY 4.0). Other voices: Piper models trained on OpenSLR 83 UK & Ireland dialect recordings (CC BY-SA 4.0) and University of Edinburgh recordings (CC BY 4.0). Speech engine: sherpa-onnx (Apache 2.0).",
+            "Quick voices" to "Piper VCTK voice trained on the CSTR VCTK Corpus, University of Edinburgh (CC BY 4.0). Other voices: Piper models trained on OpenSLR 83 UK & Ireland dialect recordings (CC BY-SA 4.0) and University of Edinburgh recordings (CC BY 4.0). Speech engine: sherpa-onnx (Apache 2.0).",
             "Routing" to "OpenStreetMap data via the FOSSGIS Valhalla test server (max 1 request per second, no guarantee).",
             "Search" to "Postcodes: postcodes.io (contains OS data © Crown copyright and database right). Places: Photon by komoot (OpenStreetMap).",
             "Map engine" to "MapLibre Native (BSD licence).",
-            "Build" to "Version 0.7 — Stages 1–4. Roadworks, traffic, average-speed zones and hazard reports are not built yet.",
+            "Build" to "Mouthy Maps version 0.8 — Stages 1–4. Roadworks, traffic, average-speed zones and hazard reports are not built yet.",
         )
         lines.forEachIndexed { i, (t, b) ->
             if (i > 0) Hairline()

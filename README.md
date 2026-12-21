@@ -1,4 +1,4 @@
-# Gobshite Sat Nav
+# Mouthy Maps
 
 A British sat nav with a mouth on it. Native Android — Kotlin, Jetpack Compose, MapLibre, OpenStreetMap.
 
