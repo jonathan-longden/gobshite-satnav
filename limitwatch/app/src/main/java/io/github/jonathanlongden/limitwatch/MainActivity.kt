@@ -129,6 +129,7 @@ private fun DriveScreen(app: LimitWatchApp, onStart: () -> Unit, onStop: () -> U
     BoxWithConstraints(Modifier.fillMaxSize().background(if (s.over) Danger.copy(alpha = 0.18f) else Bg).padding(16.dp)) {
         val landscape = maxWidth > maxHeight
         val signSize = if (landscape) (maxHeight * 0.4f) else (maxWidth * 0.32f)
+        val gaugeSize = if (landscape) maxHeight * 0.62f else maxWidth * 0.78f
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("LIMIT WATCH", color = Neon, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
@@ -137,12 +138,12 @@ private fun DriveScreen(app: LimitWatchApp, onStart: () -> Unit, onStop: () -> U
             Spacer(Modifier.weight(0.3f))
             if (landscape) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Gauge(s, maxHeight * 0.62f)
+                    Gauge(s, gaugeSize)
                     LimitBlock(s, signSize, shop.pro)
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Gauge(s, maxWidth * 0.78f)
+                    Gauge(s, gaugeSize)
                     Spacer(Modifier.height(6.dp))
                     LimitBlock(s, signSize, shop.pro)
                 }
