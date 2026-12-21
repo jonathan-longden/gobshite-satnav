@@ -102,8 +102,10 @@ class VoiceDownloads(private val context: Context, private val scope: CoroutineS
 
     fun dir(info: PiperVoiceInfo) = File(context.filesDir, "voices/${info.id}")
     /** Installed only if the files on the phone are the version this app expects (old fp16 downloads don't count). */
-    fun isInstalled(info: PiperVoiceInfo): Boolean =
+    private val installedCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    fun isInstalled(info: PiperVoiceInfo): Boolean = installedCache.getOrPut(info.id) {
         File(dir(info), "ok").let { it.exists() && it.readText().trim() == info.archive }
+    }
     fun isInstalled(key: String): Boolean = PiperCatalogue.byKey(key)?.let { isInstalled(it) } == true
 
     private fun updateUi(id: String, transform: (PiperVoiceUi) -> PiperVoiceUi) {
@@ -113,11 +115,13 @@ class VoiceDownloads(private val context: Context, private val scope: CoroutineS
     fun download(info: PiperVoiceInfo) {
         if (_catalogue.value.firstOrNull { it.info.id == info.id }?.progress != null) return
         updateUi(info.id) { it.copy(progress = 0f, error = null) }
-        scope.launch(Dispatchers.IO) {
+        installedCache.remove(info.id)
+        Thread {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             val tmp = File(context.cacheDir, "${info.id}.tar.bz2")
             val dest = dir(info)
             try {
-                val req = Request.Builder().url(info.url).header("User-Agent", "GobshiteSatNav/0.7").build()
+                val req = Request.Builder().url(info.url).header("User-Agent", "MouthyMaps/0.8").build()
                 http.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) throw IllegalStateException("Download failed (HTTP ${resp.code})")
                     val body = resp.body ?: throw IllegalStateException("Empty download")
@@ -154,6 +158,7 @@ class VoiceDownloads(private val context: Context, private val scope: CoroutineS
                     }
                 }
                 File(dest, "ok").writeText(info.archive)
+                installedCache.remove(info.id)
                 updateUi(info.id) { it.copy(installed = true, progress = null) }
             } catch (e: Exception) {
                 dest.deleteRecursively()
@@ -161,12 +166,13 @@ class VoiceDownloads(private val context: Context, private val scope: CoroutineS
             } finally {
                 tmp.delete()
             }
-        }
+        }.apply { name = "voice-download" }.start()
     }
 
     fun delete(info: PiperVoiceInfo) {
         onDeleted?.invoke(info)
         dir(info).deleteRecursively()
+        installedCache.remove(info.id)
         updateUi(info.id) { it.copy(installed = false) }
     }
 }

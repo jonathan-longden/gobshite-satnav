@@ -38,8 +38,50 @@ import org.maplibre.geojson.Point
 
 /** OpenFreeMap styles (OpenStreetMap data). Free, commercial use allowed, attribution shown by MapLibre. */
 object MapStyles {
-    const val DAY = "https://tiles.openfreemap.org/styles/positron"
+    /** Liberty: OpenFreeMap's colourful style — green parks, blue water, coloured roads. */
+    const val DAY = "https://tiles.openfreemap.org/styles/liberty"
+    /** Dark base, recoloured on the phone into Mouthy Maps' neon night look. */
     const val NIGHT = "https://tiles.openfreemap.org/styles/dark"
+}
+
+/**
+ * Mouthy Maps night look: deep navy land, glowing pink motorways, amber A-roads, purple
+ * B-roads, blue water. Works on whatever layers the style has; anything unexpected is left alone.
+ */
+private fun neonise(style: Style) {
+    for (layer in style.layers) runCatching {
+        val id = layer.id.lowercase()
+        when (layer) {
+            is org.maplibre.android.style.layers.BackgroundLayer ->
+                layer.setProperties(PropertyFactory.backgroundColor("#0A0F24"))
+            is org.maplibre.android.style.layers.FillLayer -> {
+                val c = when {
+                    layer.sourceLayer == "water" || "water" in id -> "#0B2C57"
+                    layer.sourceLayer == "park" || "park" in id || "wood" in id || "grass" in id -> "#0E2B2B"
+                    layer.sourceLayer == "building" || "building" in id -> "#1B2046"
+                    layer.sourceLayer == "landcover" || layer.sourceLayer == "landuse" -> "#0D1430"
+                    else -> null
+                }
+                if (c != null) layer.setProperties(PropertyFactory.fillColor(c))
+            }
+            is LineLayer -> when {
+                layer.sourceLayer == "waterway" -> layer.setProperties(PropertyFactory.lineColor("#1E5AA0"))
+                layer.sourceLayer == "transportation" -> {
+                    val c = when {
+                        "casing" in id || "outline" in id -> "#05070F"
+                        "motorway" in id -> "#FF2E88"
+                        "trunk" in id || "primary" in id -> "#FFB000"
+                        "secondary" in id || "tertiary" in id -> "#9B6BFF"
+                        "rail" in id -> "#2A3358"
+                        else -> "#2B4F7A"
+                    }
+                    layer.setProperties(PropertyFactory.lineColor(c))
+                }
+            }
+            is org.maplibre.android.style.layers.SymbolLayer ->
+                layer.setProperties(PropertyFactory.textColor("#D8ECFF"), PropertyFactory.textHaloColor("#0A0F24"))
+        }
+    }
 }
 
 enum class MapCameraMode { FOLLOW, NAVIGATE, OVERVIEW }
@@ -108,6 +150,7 @@ fun MapLibreMap(
         val m = map ?: return@LaunchedEffect
         style = null
         m.setStyle(Style.Builder().fromUri(if (night) MapStyles.NIGHT else MapStyles.DAY)) { loaded ->
+            if (night) neonise(loaded)
             loaded.addSource(GeoJsonSource(ALT_SOURCE))
             loaded.addLayer(
                 LineLayer(ALT_LAYER, ALT_SOURCE).withProperties(

@@ -54,11 +54,31 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Where to?" "ostcode" search
 adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-end.txt
+echo "=== Round 2: with both voice packs downloaded and jokes being prepared ==="
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tapwait "Menu" "Choose your voice" menu2
+tapwait "Choose your voice" "Voice style" voice2
+tapwait "Natural everything" "Natural everything" natural
+echo "waiting for downloads..."; sleep 200
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tapwait "Choose your voice" "Voice style" voice3
+tapwait "Hype Man" "Hype Man" pick-hype2
+sleep 35
+adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-prerender.txt
+tapwait "Your Nan" "Your Nan" pick-nan2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tapwait "Comedy settings" "Clean" comedy2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tapwait "Speed settings" "olerance" speed2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tapwait "Where to?" "ostcode" search2
+shot 9-map
 adb shell dumpsys gfxinfo $APP | grep -E "Total frames|Janky|percentile|Slow UI|Slow bitmap|Frame deadline" > smoke/gfx.txt
 adb logcat -d > smoke/logcat.txt
 echo "--- stalls ---"; grep -A12 "MM-STALL" smoke/logcat.txt | head -120
 echo "--- skipped frames ---"; grep -c "Skipped" smoke/logcat.txt; grep "Skipped" smoke/logcat.txt | head -10
 echo "--- frames ---"; cat smoke/gfx.txt
-echo "--- busiest threads ---"; cat smoke/cpu-voice.txt
+echo "--- busiest threads while jokes prepare ---"; cat smoke/cpu-prerender.txt
 grep -E "FATAL|AndroidRuntime" smoke/logcat.txt | head -10
 exit 0

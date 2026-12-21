@@ -40,8 +40,17 @@ class SherpaVoice(
     override val voices: StateFlow<List<VoiceOption>> = MutableStateFlow(emptyList())
     override var onFinished: ((String) -> Unit)? = null
 
-    private val worker = Executors.newSingleThreadExecutor()
-    private val prerenderWorker = Executors.newSingleThreadExecutor { r -> Thread(r).apply { priority = Thread.MIN_PRIORITY } }
+    /** The slow natural voice must never starve the screen, so it works at background priority. */
+    private val background = label == "natural"
+    private val worker = Executors.newSingleThreadExecutor { r ->
+        Thread {
+            if (background) android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            r.run()
+        }
+    }
+    private val prerenderWorker = Executors.newSingleThreadExecutor { r ->
+        Thread { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_LOWEST); r.run() }
+    }
     private val engineLock = ReentrantLock(true)
     private val generation = AtomicInteger()
     private val prerenderGen = AtomicInteger()
@@ -103,7 +112,7 @@ class SherpaVoice(
                                 tokens = File(modelDir, "tokens.txt").absolutePath,
                                 dataDir = espeak,
                             ),
-                            numThreads = 4, debug = false, provider = "cpu",
+                            numThreads = 2, debug = false, provider = "cpu",
                         )
                     }
                     tts = OfflineTts(config = OfflineTtsConfig(model = modelConfig, maxNumSentences = 1))
@@ -188,6 +197,10 @@ class SherpaVoice(
     fun prerender(texts: List<String>) {
         val myGen = prerenderGen.incrementAndGet()
         prerenderWorker.execute {
+            // Let the person finish fiddling with settings before starting heavy work.
+            var settle = 0
+            while (settle < 20_000 && myGen == prerenderGen.get()) { Thread.sleep(250); settle += 250 }
+            if (myGen != prerenderGen.get()) return@execute
             // Wait (up to a minute) for the voice to finish loading.
             var waited = 0
             while (!_status.value.ready && waited < 60_000 && myGen == prerenderGen.get()) { Thread.sleep(250); waited += 250 }
@@ -208,6 +221,7 @@ class SherpaVoice(
                         toPcm(samples).forEach { out.writeShort(it.toInt()) }
                     }
                     tmp.renameTo(f)
+                    Thread.sleep(400) // breathing space for the rest of the phone
                 } catch (_: Throwable) {
                 }
             }
