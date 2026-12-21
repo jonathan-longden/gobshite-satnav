@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.11.1" }
+        with: { gradle-version: "8.13" }
 
       - name: Real Nottingham data for the tests (if published yet)
         run: |
@@ -73,3 +73,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: phone-screens, path: limitwatch/smoke, if-no-files-found: ignore }
+      - name: Put the demo video next to the test APK
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s limitwatch/smoke/limit-watch-demo.mp4 ]; then gh release upload limitwatch-test limitwatch/smoke/limit-watch-demo.mp4 --clobber; else echo "no video"; fi

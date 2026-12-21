@@ -51,8 +51,8 @@ class Shop(context: Context) {
         val q = QueryProductDetailsParams.newBuilder().setProductList(listOf(
             QueryProductDetailsParams.Product.newBuilder().setProductId(PRODUCT).setProductType(BillingClient.ProductType.INAPP).build()
         )).build()
-        client.queryProductDetailsAsync(q) { _, list ->
-            details = list.firstOrNull()
+        client.queryProductDetailsAsync(q) { _, result ->
+            details = result.productDetailsList.firstOrNull()
             _state.value = _state.value.copy(price = details?.oneTimePurchaseOfferDetails?.formattedPrice)
         }
     }
