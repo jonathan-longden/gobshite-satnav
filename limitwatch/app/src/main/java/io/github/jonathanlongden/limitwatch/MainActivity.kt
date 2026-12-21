@@ -296,9 +296,9 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
         Toggle("Beeps", beeps) { beeps = it; st.beeps = it }
         Toggle("Speed cameras", cams) { cams = it; st.cameras = it }
         Toggle("Keep screen on while driving", screen) { screen = it; st.keepScreenOn = it }
-        Text("Warn me when I'm over the limit by", color = Cream, fontSize = 16.sp, modifier = Modifier.padding(top = 12.dp))
+        Text("Warn me when I'm over the limit by (mph)", color = Cream, fontSize = 16.sp, modifier = Modifier.padding(top = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-            for (v in listOf(0, 1, 2, 3, 5)) FilterChip(selected = tol == v, onClick = { tol = v; st.tolerance = v }, label = { Text(if (v == 0) "Any" else "$v mph") })
+            for (v in listOf(0, 1, 2, 3, 5)) FilterChip(selected = tol == v, onClick = { tol = v; st.tolerance = v }, label = { Text(if (v == 0) "Any" else "+$v") })
         }
 
         Section("Offline data")
