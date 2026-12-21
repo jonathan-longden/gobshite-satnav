@@ -31,6 +31,7 @@ class OverpassClient(
             (
               way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)${'$'}"]($b);
               node["highway"="speed_camera"]($b);
+              relation["type"="enforcement"]["enforcement"="average_speed"]($b);
             );
             out body geom;
         """.trimIndent()
@@ -52,6 +53,7 @@ class OverpassClient(
         val elements = JSONObject(json).optJSONArray("elements")
         val roads = ArrayList<OsmRoad>()
         val cameras = ArrayList<SpeedCamera>()
+        val zones = ArrayList<AverageSpeedZone>()
         if (elements != null) {
             for (i in 0 until elements.length()) {
                 val el = elements.getJSONObject(i)
@@ -77,6 +79,25 @@ class OverpassClient(
                             points = pts,
                         )
                     }
+                    "relation" -> {
+                        val members = el.optJSONArray("members") ?: continue
+                        val starts = ArrayList<LatLon>(); val ends = ArrayList<LatLon>()
+                        for (j in 0 until members.length()) {
+                            val m = members.getJSONObject(j)
+                            val role = m.optString("role")
+                            fun pts(): List<LatLon> = when {
+                                m.has("lat") -> listOf(LatLon(m.getDouble("lat"), m.getDouble("lon")))
+                                m.has("geometry") -> m.getJSONArray("geometry").let { g ->
+                                    (0 until g.length()).mapNotNull { k -> g.optJSONObject(k)?.let { LatLon(it.getDouble("lat"), it.getDouble("lon")) } }
+                                }
+                                else -> emptyList()
+                            }
+                            when (role) { "from" -> starts += pts(); "to" -> ends += pts() }
+                        }
+                        if (starts.isEmpty() || ends.isEmpty()) continue
+                        val lim = SpeedLimitParser.parse(mapOf("maxspeed" to (tags["maxspeed"] ?: "")))
+                        zones += AverageSpeedZone(el.getLong("id"), starts, ends, (lim as? SpeedLimit.Verified)?.mph)
+                    }
                     "node" -> {
                         val camLimit = SpeedLimitParser.parse(mapOf("maxspeed" to (tags["maxspeed"] ?: "")))
                         cameras += SpeedCamera(
@@ -90,7 +111,7 @@ class OverpassClient(
                 }
             }
         }
-        return RoadArea(bbox, roads, cameras, System.currentTimeMillis())
+        return RoadArea(bbox, roads, cameras, System.currentTimeMillis(), zones)
     }
 
     companion object {

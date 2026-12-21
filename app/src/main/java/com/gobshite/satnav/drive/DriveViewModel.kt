@@ -55,7 +55,11 @@ data class DriveUiState(
     val cameras: List<SpeedCamera> = emptyList(),
     val roadDataStatus: RoadDataStatus = RoadDataStatus.IDLE,
     val night: Boolean = false,
+    /** Set while inside an average speed check. */
+    val zone: ZoneUi? = null,
 )
+
+data class ZoneUi(val limitMph: Int?, val averageMph: Int?, val over: Boolean)
 
 class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     private val roads = app.roadDataRepository
@@ -173,6 +177,51 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     private var candidateCount = 0
     private var lastOverWarningMs = 0L
     private var announcedCameraId: Long? = null
+
+    // ---- Average speed checks ----
+    private var zone: com.gobshite.satnav.roaddata.AverageSpeedZone? = null
+    private var zoneStartMs = 0L
+    private var zoneDistM = 0.0
+    private var zoneLast: Location? = null
+    private var zoneWarnMs = 0L
+    private val zonesDone = HashMap<Long, Long>()
+
+    private fun near(loc: Location, pts: List<com.gobshite.satnav.roaddata.LatLon>, m: Double) =
+        pts.any { Geo.distanceM(loc.latitude, loc.longitude, it.lat, it.lon) < m }
+
+    /** Enter/track/leave average speed zones. Returns the UI state for the banner. */
+    private fun trackZone(loc: Location, s: AppSettings, now: Long): ZoneUi? {
+        val z = zone
+        if (z == null) {
+            val zones = roads.area.value?.zones.orEmpty()
+            val entering = zones.firstOrNull { zn ->
+                (zonesDone[zn.id]?.let { now - it > 10 * 60_000L } ?: true) && near(loc, zn.starts, 60.0)
+            } ?: return null
+            zone = entering; zoneStartMs = now; zoneDistM = 0.0; zoneLast = loc; zoneWarnMs = now
+            if (s.cameraAlerts) {
+                val lim = entering.limitMph?.let { ", limit $it" } ?: ""
+                announcer.say("Average speed check starts$lim.", Priority.SAFETY)
+            }
+            return ZoneUi(entering.limitMph, null, false)
+        }
+        zoneLast?.let { zoneDistM += Geo.distanceM(it.latitude, it.longitude, loc.latitude, loc.longitude) }
+        zoneLast = loc
+        val elapsedS = (now - zoneStartMs) / 1000.0
+        val avg = if (elapsedS > 20 && zoneDistM > 200) (zoneDistM / elapsedS * 2.23694) else null
+        val lim = z.limitMph
+        val over = avg != null && lim != null && avg > lim + s.toleranceMph
+        val finished = near(loc, z.ends, 60.0) || zoneDistM > 40_000 || now - zoneStartMs > 45 * 60_000L
+        if (finished) {
+            zonesDone[z.id] = now; zone = null
+            if (s.cameraAlerts) announcer.say("End of average speed check.", Priority.SAFETY)
+            return null
+        }
+        if (over && now - zoneWarnMs > 45_000L && s.speedWarnings) {
+            zoneWarnMs = now
+            announcer.say("Average speed ${avg!!.roundToInt()}. Limit $lim.", Priority.SAFETY)
+        }
+        return ZoneUi(lim, avg?.roundToInt(), over)
+    }
     private var lastComedyMs = 0L
     private var lastChatterCheckMs = 0L
     private var journeyGreeted = false
@@ -242,8 +291,10 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         val over = s.speedWarnings && limitMph != null && mph != null && mph > limitMph + s.toleranceMph
         val camera = if (s.cameraAlerts) withContext(Dispatchers.Default) { roads.cameraAhead(loc.latitude, loc.longitude, heading) } else null
 
+        val zoneUi = trackZone(loc, s, now)
         _state.update {
             it.copy(
+                zone = zoneUi,
                 hasFix = true,
                 location = loc,
                 speedMph = mph?.roundToInt(),

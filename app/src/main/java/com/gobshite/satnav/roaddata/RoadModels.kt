@@ -38,11 +38,20 @@ data class BBox(val south: Double, val west: Double, val north: Double, val east
     }
 }
 
+/** Average speed check from OpenStreetMap (type=enforcement, enforcement=average_speed). */
+data class AverageSpeedZone(
+    val id: Long,
+    val starts: List<LatLon>,
+    val ends: List<LatLon>,
+    val limitMph: Int?,
+)
+
 data class RoadArea(
     val bbox: BBox,
     val roads: List<OsmRoad>,
     val cameras: List<SpeedCamera>,
     val fetchedAtMs: Long,
+    val zones: List<AverageSpeedZone> = emptyList(),
 )
 
 data class RoadMatch(val road: OsmRoad, val distanceM: Double)

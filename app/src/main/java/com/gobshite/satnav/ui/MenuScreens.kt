@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,8 +72,9 @@ enum class Screen { DRIVE, MENU, NAVIGATE, FAVOURITES, RECENTS, VOICE, COMEDY, S
 fun ScreenScaffold(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize()
-            // Swallow touches so the map underneath doesn't pan while a menu is open.
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent().changes.forEach { it.consume() } } } }
+            // Catch stray touches so the map underneath doesn't pan while a menu is open.
+            // (A silent click catcher: buttons and text boxes on top still get every tap.)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .background(GColors.Background).safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

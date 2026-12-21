@@ -68,9 +68,13 @@ class RoadDataRepository(private val client: OverpassClient = OverpassClient()) 
     private fun publish() {
         val roads = LinkedHashMap<Long, OsmRoad>()
         val cams = LinkedHashMap<Long, SpeedCamera>()
-        areas.forEach { a -> a.roads.forEach { roads.putIfAbsent(it.id, it) }; a.cameras.forEach { cams.putIfAbsent(it.id, it) } }
+        val zones = LinkedHashMap<Long, AverageSpeedZone>()
+        areas.forEach { a ->
+            a.roads.forEach { roads.putIfAbsent(it.id, it) }; a.cameras.forEach { cams.putIfAbsent(it.id, it) }
+            a.zones.forEach { zones.putIfAbsent(it.id, it) }
+        }
         val newest = areas.first()
-        _area.value = RoadArea(newest.bbox, roads.values.toList(), cams.values.toList(), newest.fetchedAtMs)
+        _area.value = RoadArea(newest.bbox, roads.values.toList(), cams.values.toList(), newest.fetchedAtMs, zones.values.toList())
     }
 
     /**

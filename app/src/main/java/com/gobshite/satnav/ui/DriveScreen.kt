@@ -119,6 +119,7 @@ fun DriveScreen(
                 NavState.Idle -> Unit
             }
             state.camera?.let { CameraBar(it.distanceM, it.camera.maxspeedMph, barMod) }
+            state.zone?.let { ZoneBar(it, barMod) }
             StatusLine(state)
             Spacer(Modifier.weight(1f))
 
@@ -300,6 +301,24 @@ private fun CameraBar(distanceM: Double, limit: Int?, modifier: Modifier) {
         Spacer(Modifier.width(10.dp))
         Text("Speed camera", color = GColors.Amber, fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.weight(1f))
         Text("$yards yd" + (limit?.let { " · $it" } ?: ""), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+    }
+}
+
+@Composable
+private fun ZoneBar(z: com.gobshite.satnav.drive.ZoneUi, modifier: Modifier) {
+    val colour = if (z.over) GColors.Danger else GColors.Amber
+    Row(
+        modifier.clip(StripShape).background(Glass).border(1.5.dp, colour, StripShape)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("⏱", color = colour, fontSize = 22.sp)
+        Spacer(Modifier.width(10.dp))
+        Text("Average speed check", color = colour, fontWeight = FontWeight.Black, fontSize = 17.sp, modifier = Modifier.weight(1f))
+        Text(
+            listOfNotNull(z.averageMph?.let { "avg $it" }, z.limitMph?.let { "limit $it" }).joinToString(" · "),
+            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+        )
     }
 }
 
