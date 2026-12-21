@@ -1,0 +1,75 @@
+name: Limit Watch app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ limit-watch ]
+    paths: [ "limitwatch/**", "!limitwatch/data/**", ".github/workflows/limitwatch-app.yml" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: limitwatch
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+
+      - name: Real Nottingham data for the tests (if published yet)
+        run: |
+          curl -sSfL -o nottingham.bin https://github.com/jonathan-longden/gobshite-satnav/releases/download/limitwatch-data/c_6_10.bin && ls -l nottingham.bin || echo "no data yet"
+          if [ -s nottingham.bin ]; then python3 scripts/route.py nottingham.bin > route.txt; head -3 route.txt; fi
+
+      - name: Tests
+        run: |
+          export LW_TEST_CELL=$PWD/nottingham.bin
+          gradle :app:testReleaseUnitTest --no-daemon --info 2>&1 | grep -E "Nottingham|matched|skipped|FAILED|Test.*>|BUILD" || true
+          gradle :app:testReleaseUnitTest --no-daemon
+
+      - name: Build
+        env:
+          LW_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          for attempt in 1 2 3; do gradle :app:assembleRelease :app:bundleRelease --no-daemon && break; sleep 60; done
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          $BT/apksigner sign --ks test-signing.keystore --ks-pass pass:limitwatch-test --ks-key-alias test --out LimitWatch.apk aligned.apk
+          mkdir -p ../out && cp LimitWatch.apk ../out/ && cp app/build/outputs/bundle/release/app-release.aab ../out/LimitWatch-unsigned.aab
+          ls -l ../out
+
+      - uses: actions/upload-artifact@v4
+        with: { name: play-bundle, path: out/LimitWatch-unsigned.aab }
+
+      - name: Test APK on a download page (for installing on a phone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view limitwatch-test >/dev/null 2>&1 || gh release create limitwatch-test --title "Limit Watch test build" --notes "Test build for installing on a phone. Not the Play Store version." --target "${{ github.sha }}" --latest=false --prerelease
+          gh release upload limitwatch-test ../out/LimitWatch.apk --clobber
+
+      - name: Let the emulator use hardware acceleration
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Drive a real road on an emulated phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          working-directory: limitwatch
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/drive-smoke.sh ../out/LimitWatch.apk route.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: phone-screens, path: limitwatch/smoke, if-no-files-found: ignore }
