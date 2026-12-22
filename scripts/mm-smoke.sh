@@ -42,7 +42,7 @@ s=sys.stdin.read(); w=sys.argv[1]
 for m in re.finditer(r'<node [^>]*>', s):
     n=m.group(0)
     t=re.search(r' text=\"([^\"]*)\"',n).group(1); d=re.search(r'content-desc=\"([^\"]*)\"',n).group(1)
-    if t==w or d==w:
+    if t==w or d==w or (len(w)>6 and (w in t)):
         b=re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',n).groups(); b=list(map(int,b))
         print((b[0]+b[2])//2,(b[1]+b[3])//2); break
 " "$what")
@@ -60,7 +60,7 @@ for m in re.finditer(r'<node [^>]*>', s):
 sleep 20; dismiss
 shot 0-start
 tapwait "Report" "What's ahead" report-open
-tapwait "🦌  Animal on road" "Cheers" report-send
+tapwait "Animal on road" "Cheers" report-send
 sleep 3
 adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-idle.txt
 tapwait "Menu" "Choose your voice" menu
