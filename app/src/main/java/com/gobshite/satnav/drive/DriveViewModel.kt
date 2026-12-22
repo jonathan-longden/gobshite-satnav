@@ -311,6 +311,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     init {
         app.voiceControl.onCommand = { text -> handleVoice(text) }
         app.voiceControl.onNothing = { if (awaitingGo) awaitingGo = false else mouthySays("nothing") }
+        app.voiceControl.onProblem = { msg -> awaitingGo = false; flash(msg); announcer.say(msg, Priority.NAVIGATION) }
         app.navigation.onJoke = { situation -> joke(situation, settings.value, System.currentTimeMillis(), force = true) }
         viewModelScope.launch {
             settings.collect { s ->

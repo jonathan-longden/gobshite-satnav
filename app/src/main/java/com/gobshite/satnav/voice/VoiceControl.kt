@@ -45,6 +45,8 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
     var onCommand: ((String) -> Unit)? = null
     /** Called when nothing useful was heard. */
     var onNothing: (() -> Unit)? = null
+    /** Called with a spoken explanation when listening can't work. */
+    var onProblem: ((String) -> Unit)? = null
 
     @Volatile private var wakeWanted = false
     @Volatile private var thread: Thread? = null
@@ -61,10 +63,9 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
         wakeWanted = true
         if (thread?.isAlive == true) return
         _state.value = MicState.WAITING_FOR_WAKE
-        thread = Thread({ wakeLoop() }, "mouthy-wake").apply {
-            priority = Thread.MIN_PRIORITY
-            start()
-        }
+        val th = Thread({ wakeLoop() }, "mouthy-wake").apply { priority = Thread.MIN_PRIORITY }
+        thread = th
+        th.start()
     }
 
     fun stopWakeWord() {
@@ -114,7 +115,7 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
         try {
             rec.startRecording()
             Log.i("MM-VOICE", "wake word listening")
-            while (wakeWanted && !Thread.currentThread().isInterrupted) {
+            while (wakeWanted && !Thread.currentThread().isInterrupted && thread === Thread.currentThread()) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
                 // Don't let Mouthy wake himself up.
@@ -142,10 +143,15 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
 
     /** Listen for one command now (wake word heard, or the mic button tapped). Main thread. */
     fun listenForCommand(prompt: Boolean = true) {
-        if (!hasMicPermission() || !SpeechRecognizer.isRecognitionAvailable(context)) {
-            onNothing?.invoke(); return
+        if (!hasMicPermission()) { onProblem?.invoke("I can't hear you. Let me use the microphone in your phone's settings."); return }
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            onProblem?.invoke("Your phone hasn't got a speech recogniser. Install or update the Google app."); return
         }
         stopSpeech()
+        // The phone's recogniser only hears anything if we let go of the microphone first.
+        val resumeWake = wakeWanted
+        releaseMicForCommand()
+        if (resumeWake) wakeWanted = true
         if (prompt) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
         _state.value = MicState.LISTENING
         recognizer?.destroy()
@@ -158,7 +164,18 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
                 done()
                 if (text.isBlank()) onNothing?.invoke() else onCommand?.invoke(text)
             }
-            override fun onError(error: Int) { Log.i("MM-VOICE", "recogniser error $error"); done(); onNothing?.invoke() }
+            override fun onError(error: Int) {
+                Log.i("MM-VOICE", "recogniser error $error")
+                done()
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> onNothing?.invoke()
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> onProblem?.invoke("Your phone's speech recogniser hasn't got permission to use the microphone. Check the Google app's permissions.")
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, 13 /* no offline language */ ->
+                        onProblem?.invoke("I need signal to understand you, or download offline English speech in your phone's settings.")
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_AUDIO -> onProblem?.invoke("The microphone's busy. Try again in a second.")
+                    else -> onProblem?.invoke("Speech went wrong, error $error. Try the Talk button again.")
+                }
+            }
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
@@ -176,8 +193,18 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
         runCatching { r.startListening(intent) }.onFailure { done(); onNothing?.invoke() }
     }
 
+    private fun releaseMicForCommand() {
+        val th = thread
+        wakeWanted = false
+        th?.interrupt()
+        runCatching { th?.join(1500) }
+        thread = null
+    }
+
     private fun done() {
         recognizer?.destroy(); recognizer = null
-        _state.value = if (wakeWanted) MicState.WAITING_FOR_WAKE else MicState.OFF
+        _state.value = MicState.OFF
+        // Give the mic back to the "Mouthy" listener.
+        if (wakeWanted) main.postDelayed({ if (wakeWanted && _state.value == MicState.OFF) { wakeWanted = false; startWakeWord() } }, 400)
     }
 }
