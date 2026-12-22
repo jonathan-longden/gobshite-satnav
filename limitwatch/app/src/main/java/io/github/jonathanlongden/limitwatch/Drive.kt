@@ -49,6 +49,8 @@ data class DriveState(
     val cameraDistanceM: Double? = null,
     val cameraLimit: Int? = null,
     val over: Boolean = false,
+    /** Limit isn't recorded on the map, so this is the usual limit for this kind of road. */
+    val likely: Boolean = false,
     val status: String = "Press Start to begin",
 )
 
@@ -196,8 +198,10 @@ class DriveService : LifecycleService() {
     private fun onFix(loc: android.location.Location) {
         lastFixAt = System.currentTimeMillis()
         val lat = loc.latitude; val lon = loc.longitude
-        val speedMph = if (loc.hasSpeed()) loc.speed * 2.2369363 else 0.0
-        val bearing = if (loc.hasBearing() && speedMph > 4) loc.bearing.toDouble() else null
+        val gpsMph = if (loc.hasSpeed()) loc.speed * 2.2369363 else 0.0
+        // GPS gives true speed; car speedos read a little high, so optionally match the dash.
+        val speedMph = gpsMph * (1 + app.settings.speedoBoost / 100.0)
+        val bearing = if (loc.hasBearing() && gpsMph > 4) loc.bearing.toDouble() else null
         val acc = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 30.0
         lifecycleScope.launch {
             app.packs.ensureAround(lat, lon)
@@ -205,10 +209,15 @@ class DriveService : LifecycleService() {
             val pro = app.shop.state.value.pro
             val a = if (m != null && pro) look.ahead(m) else null
             alerts.update(speedMph, m, a, pro)
-            val limit = m?.limit
+            val known = m?.limit
+            // Residential streets with no recorded limit are nearly always 30 in the UK (20 for
+            // living streets). Shown greyed as "likely", never spoken or used for warnings.
+            val likelyLimit = if (known == 0) when (m?.road?.roadClass) { "residential" -> 30; "living_street" -> 20; else -> null } else null
+            val limit = likelyLimit ?: known
             state.value = DriveState(
                 running = true,
-                speedMph = speedMph.toInt(),
+                likely = likelyLimit != null,
+                speedMph = kotlin.math.round(speedMph).toInt(),
                 gpsOk = acc < 40,
                 limit = limit,
                 limitNational = m?.let { it.implied && it.limit >= 60 && it.road.roadClass != "motorway" } ?: false,
@@ -218,7 +227,7 @@ class DriveService : LifecycleService() {
                 nextDistanceM = a?.nextLimitDistanceM,
                 cameraDistanceM = a?.cameraDistanceM?.takeIf { app.settings.cameras && it <= 1000 },
                 cameraLimit = a?.cameraLimit,
-                over = limit != null && limit > 0 && speedMph > limit + app.settings.tolerance + 0.5,
+                over = likelyLimit == null && limit != null && limit > 0 && speedMph > limit + app.settings.tolerance + 0.5,
                 status = when {
                     app.packs.roads.roadCount == 0 -> "Downloading speed limits for your area…"
                     acc >= 40 -> "Weak GPS signal"

@@ -116,6 +116,8 @@ class Settings(context: Context) {
     var cameras: Boolean get() = p.getBoolean("cameras", true); set(v) = p.edit().putBoolean("cameras", v).apply()
     /** Warn when this many mph over the limit (0 = at the limit). */
     var tolerance: Int get() = p.getInt("tolerance", 2); set(v) = p.edit().putInt("tolerance", v).apply()
+    /** Car speedos read high by law; add this % so the app matches the dashboard. */
+    var speedoBoost: Int get() = p.getInt("speedo", 0); set(v) = p.edit().putInt("speedo", v).apply()
     var keepScreenOn: Boolean get() = p.getBoolean("screen", true); set(v) = p.edit().putBoolean("screen", v).apply()
     var acceptedNotice: Boolean get() = p.getBoolean("notice", false); set(v) = p.edit().putBoolean("notice", v).apply()
 }

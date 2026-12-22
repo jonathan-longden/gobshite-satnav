@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
@@ -128,14 +129,16 @@ private fun DriveScreen(app: LimitWatchApp, onStart: () -> Unit, onStop: () -> U
     val shop by app.shop.state.collectAsStateWithLifecycle()
     BoxWithConstraints(Modifier.fillMaxSize().background(if (s.over) Danger.copy(alpha = 0.18f) else Bg).padding(16.dp)) {
         val landscape = maxWidth > maxHeight
-        val signSize = if (landscape) (maxHeight * 0.4f) else (maxWidth * 0.32f)
-        val gaugeSize = if (landscape) maxHeight * 0.62f else maxWidth * 0.78f
+        val signSize = if (landscape) (maxHeight * 0.4f) else minOf(maxWidth * 0.32f, maxHeight * 0.16f)
+        val gaugeSize = if (landscape) maxHeight * 0.62f else minOf(maxWidth * 0.74f, maxHeight * 0.38f)
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("LIMIT WATCH", color = Neon, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
                 Text("⚙", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable { onSettings() }.padding(8.dp))
             }
-            Spacer(Modifier.weight(0.3f))
+            // Everything between the title and the START/STOP button lives here, so the camera
+            // banner can never push anything over the button.
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
             if (landscape) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     Gauge(s, gaugeSize)
@@ -148,12 +151,12 @@ private fun DriveScreen(app: LimitWatchApp, onStart: () -> Unit, onStop: () -> U
                     LimitBlock(s, signSize, shop.pro)
                 }
             }
-            Spacer(Modifier.weight(0.4f))
             if (s.road.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(s.road, color = Cream, fontSize = 17.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
                     modifier = Modifier.background(Panel, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp))
             }
             if (s.status.isNotEmpty()) Text(s.status, color = Dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            }
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { if (s.running) onStop() else onStart() },
@@ -218,8 +221,8 @@ private fun LimitBlock(s: DriveState, size: Dp, pro: Boolean) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                LimitSign(s.limit, s.limitNational, size)
-                Text("NOW", color = Dim, fontSize = 13.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 6.dp))
+                if (s.likely) Box(Modifier.size(size).graphicsLayer { alpha = 0.55f }) { LimitSign(s.limit, false, size) } else LimitSign(s.limit, s.limitNational, size)
+                Text(if (s.likely) "LIKELY" else "NOW", color = Dim, fontSize = 13.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 6.dp))
             }
             if (pro && s.running) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.nextLimit != null && s.nextDistanceM != null) {
@@ -276,6 +279,7 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
     var cams by remember { mutableStateOf(st.cameras) }
     var screen by remember { mutableStateOf(st.keepScreenOn) }
     var tol by remember { mutableIntStateOf(st.tolerance) }
+    var boost by remember { mutableIntStateOf(st.speedoBoost) }
 
     Column(Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState())) {
         Text("‹ Back", color = Neon, fontSize = 18.sp, modifier = Modifier.clickable { onBack() }.padding(vertical = 8.dp))
@@ -299,6 +303,11 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
         Text("Warn me when I'm over the limit by (mph)", color = Cream, fontSize = 16.sp, modifier = Modifier.padding(top = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             for (v in listOf(0, 1, 2, 3, 5)) FilterChip(selected = tol == v, onClick = { tol = v; st.tolerance = v }, label = { Text(if (v == 0) "Any" else "+$v") })
+        }
+        Text("Match my car's speedo", color = Cream, fontSize = 16.sp, modifier = Modifier.padding(top = 12.dp))
+        Text("Car speedos read a little high by law. GPS shows your true speed; add a bit so it matches your dash.", color = Dim, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            for (v in listOf(0, 3, 5, 7, 10)) FilterChip(selected = boost == v, onClick = { boost = v; st.speedoBoost = v }, label = { Text(if (v == 0) "GPS" else "+$v%") })
         }
 
         Section("Offline data")
