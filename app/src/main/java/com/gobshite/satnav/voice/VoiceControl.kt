@@ -154,6 +154,11 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
         if (resumeWake) wakeWanted = true
         if (prompt) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
         _state.value = MicState.LISTENING
+        attempt(0)
+    }
+
+    /** 0: offline British English; 1: online British English; 2: the phone's own default. */
+    private fun attempt(level: Int) {
         recognizer?.destroy()
         val r = SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = r
@@ -165,7 +170,13 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
                 if (text.isBlank()) onNothing?.invoke() else onCommand?.invoke(text)
             }
             override fun onError(error: Int) {
-                Log.i("MM-VOICE", "recogniser error $error")
+                Log.i("MM-VOICE", "recogniser error $error (try $level)")
+                // Language/offline pack missing: quietly try the next way of listening.
+                if (level < 2 && error in setOf(12, 13, SpeechRecognizer.ERROR_SERVER, SpeechRecognizer.ERROR_CLIENT)) {
+                    recognizer?.destroy(); recognizer = null
+                    main.postDelayed({ attempt(level + 1) }, 150)
+                    return
+                }
                 done()
                 when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> onNothing?.invoke()
@@ -186,10 +197,10 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-GB")
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+        if (level < 2) intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-GB")
+        if (level == 0) intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         runCatching { r.startListening(intent) }.onFailure { done(); onNothing?.invoke() }
     }
 
