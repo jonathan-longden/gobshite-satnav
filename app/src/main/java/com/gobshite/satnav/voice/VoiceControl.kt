@@ -113,6 +113,7 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
         val floats = FloatArray(buf.size)
         try {
             rec.startRecording()
+            Log.i("MM-VOICE", "wake word listening")
             while (wakeWanted && !Thread.currentThread().isInterrupted) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue

@@ -8,6 +8,7 @@ adb install -r "$APK" >/dev/null || { echo "install failed"; exit 1; }
 adb shell pm grant $APP android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION
 adb shell pm grant $APP android.permission.POST_NOTIFICATIONS 2>/dev/null
+adb shell pm grant $APP android.permission.RECORD_AUDIO
 adb emu geo fix -1.1505 52.9548 >/dev/null
 adb logcat -c
 adb shell am start -n $APP/com.gobshite.satnav.MainActivity >/dev/null
