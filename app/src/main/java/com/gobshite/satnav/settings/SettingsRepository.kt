@@ -17,13 +17,15 @@ import kotlinx.coroutines.flow.map
 enum class NightMode(val label: String) { NIGHT("Dark (recommended)"), DAY("Light"), AUTO("Auto — light 7am to 7pm") }
 
 data class AppSettings(
-    val personality: Personality = Personality.GRUMPY_CABBIE,
+    val personality: Personality = Personality.MOUTHY,
     val voiceEnabled: Boolean = true,
-    val comedyLevel: ComedyLevel = ComedyLevel.CHEEKY,
-    val darkness: Int = 2,
+    val comedyLevel: ComedyLevel = ComedyLevel.UNFILTERED,
+    val darkness: Int = 3,
     val jokeFrequency: JokeFrequency = JokeFrequency.OFTEN,
     /** % added to GPS speed so the app matches the car's (legally over-reading) speedo. */
     val speedoBoost: Int = 0,
+    /** Which of Mouthy's three blended voices: 0 gruff, 1 smooth, 2 rough. */
+    val mouthyVoice: Int = 0,
     val speedWarnings: Boolean = true,
     val toleranceMph: Int = 2,
     val limitChangeAlerts: Boolean = true,
@@ -58,6 +60,7 @@ class SettingsRepository(private val context: Context) {
         val matchVoice = booleanPreferencesKey("match_voice")
         val voiceStyle = stringPreferencesKey("voice_style")
         val speedoBoost = intPreferencesKey("speedo_boost")
+        val mouthyVoice = intPreferencesKey("mouthy_voice")
         // v2 keys so everyone gets the livelier comedy defaults once.
         val comedyV2 = intPreferencesKey("comedy_v2")
     }
@@ -84,7 +87,10 @@ class SettingsRepository(private val context: Context) {
             matchVoice = p[Keys.matchVoice] ?: d.matchVoice,
             voiceStyle = enumOr(p[Keys.voiceStyle], d.voiceStyle),
             speedoBoost = (p[Keys.speedoBoost] ?: 0).coerceIn(0, 10),
-        ).let { if (p[Keys.comedyV2] == null) it.copy(darkness = maxOf(it.darkness, d.darkness), jokeFrequency = d.jokeFrequency) else it }
+            mouthyVoice = (p[Keys.mouthyVoice] ?: 0).coerceIn(0, 2),
+        ).let { if (p[Keys.comedyV2] == null || p[Keys.comedyV2]!! < 3) it.copy(darkness = d.darkness, comedyLevel = d.comedyLevel, jokeFrequency = d.jokeFrequency) else it }
+            // There's only Mouthy now.
+            .copy(personality = Personality.MOUTHY)
     }
 
     suspend fun update(newSettings: AppSettings) {
@@ -105,7 +111,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.matchVoice] = newSettings.matchVoice
             p[Keys.voiceStyle] = newSettings.voiceStyle.name
             p[Keys.speedoBoost] = newSettings.speedoBoost
-            p[Keys.comedyV2] = 1
+            p[Keys.mouthyVoice] = newSettings.mouthyVoice
+            p[Keys.comedyV2] = 3
         }
     }
 }

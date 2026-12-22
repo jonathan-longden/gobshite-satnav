@@ -41,6 +41,8 @@ object PiperCatalogue {
     val kokoroSpeakers = mapOf(
         "bf_alice" to 20, "bf_emma" to 21, "bf_isabella" to 22, "bf_lily" to 23,
         "bm_daniel" to 24, "bm_fable" to 25, "bm_george" to 26, "bm_lewis" to 27,
+        // Mouthy's own voices: blends written into unused slots by [MouthyVoice].
+        "mouthy_a" to 51, "mouthy_b" to 52, "mouthy_c" to 53,
     )
 
     val voices = listOf(

@@ -59,16 +59,16 @@ for m in re.finditer(r'<node [^>]*>', s):
 }
 sleep 20; dismiss
 shot 0-start
+# Press and hold on the map to set a destination.
+adb shell input swipe 540 900 540 900 1500; sleep 8; shot 0-longpress
+adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Report" "What's ahead" report-open
 tapwait "Animal on road" "Cheers" report-send
 sleep 3
 adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-idle.txt
-tapwait "Menu" "Choose your voice" menu
-tapwait "Choose your voice" "Character" voice
+tapwait "Menu" "Mouth" menu
+tapwait "Voice" "Mouthy" voice
 adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-voice.txt
-tapwait "Hype Man" "Hype Man" pick-hype
-sleep 3
-tapwait "Your Nan" "Your Nan" pick-nan
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Comedy settings" "Clean" comedy
 adb shell input keyevent KEYCODE_BACK; sleep 2
@@ -77,16 +77,12 @@ tapwait "Where to?" "ostcode" search
 adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-end.txt
 echo "=== Round 2: with both voice packs downloaded and jokes being prepared ==="
 adb shell input keyevent KEYCODE_BACK; sleep 2
-tapwait "Menu" "Choose your voice" menu2
-tapwait "Choose your voice" "Voice style" voice2
+tapwait "Menu" "Mouth" menu2
+tapwait "Voice" "Voice style" voice2
 tapwait "Natural everything" "Natural everything" natural
 echo "waiting for downloads..."; sleep 200
 adb shell input keyevent KEYCODE_BACK; sleep 2
-tapwait "Choose your voice" "Voice style" voice3
-tapwait "Hype Man" "Hype Man" pick-hype2
-sleep 35
-adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-prerender.txt
-tapwait "Your Nan" "Your Nan" pick-nan2
+tapwait "Voice" "Voice style" voice3
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Comedy settings" "Clean" comedy2
 adb shell input keyevent KEYCODE_BACK; sleep 2

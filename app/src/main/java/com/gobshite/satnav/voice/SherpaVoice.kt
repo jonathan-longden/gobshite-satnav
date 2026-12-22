@@ -95,6 +95,7 @@ class SherpaVoice(
                     val modelFile = dir.walkTopDown().firstOrNull { it.isFile && it.name.endsWith(".onnx") }
                         ?: throw IllegalStateException("Voice files missing — delete and download again.")
                     val modelDir = modelFile.parentFile!!
+                    if (info.type == ModelType.KOKORO) MouthyVoice.ensure(File(modelDir, "voices.bin"))
                     val espeak = File(modelDir, "espeak-ng-data").takeIf { it.isDirectory }?.absolutePath ?: ""
                     val modelConfig = when (info.type) {
                         ModelType.VITS -> OfflineTtsModelConfig(

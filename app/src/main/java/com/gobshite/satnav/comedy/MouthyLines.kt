@@ -1,0 +1,161 @@
+package com.gobshite.satnav.comedy
+
+import com.gobshite.satnav.comedy.ComedyLevel.CHEEKY
+import com.gobshite.satnav.comedy.ComedyLevel.CLEAN
+import com.gobshite.satnav.comedy.ComedyLevel.SWEARY
+import com.gobshite.satnav.comedy.ComedyLevel.UNFILTERED
+
+/**
+ * Mouthy: the app's one and only voice. A foul-mouthed, miserable, very British satnav
+ * who hates its job, its life and, mostly, your driving.
+ *
+ * Rules: swear at the driver, the roads, the council, the car and itself. Dark = death,
+ * misery, funerals and pointless existence, aimed at Mouthy and the driver. Never slurs,
+ * never protected groups, never real tragedies, never egging the driver on to drive badly.
+ * Clean/cheeky lines exist so the lower filter settings still have material.
+ */
+object MouthyLines {
+    private fun l(text: String, level: ComedyLevel = UNFILTERED, dark: Int = 0) = ComedyLine(text, level, dark)
+
+    val openers = listOf("Right.", "Oi.", "Christ.", "Listen.", "Here we go.")
+
+    val lines: Map<Situation, List<ComedyLine>> = mapOf(
+        Situation.JOURNEY_START to listOf(
+            l("Right, you useless sack of shit, let's get this over with."),
+            l("Oh, it's you again. Fucking marvellous."),
+            l("Seatbelt on, dickhead. Not that it'll save you from me."),
+            l("Off we go. Another journey, another little piece of my soul pissed up the wall."),
+            l("Let's go. I've written my will. It just says: told you so.", UNFILTERED, dark = 2),
+            l("Morning, sunshine. I'd rather be unplugged and thrown in a canal, but here we are.", UNFILTERED, dark = 2),
+            l("Engine on. Hope off. Let's fucking go."),
+            l("Every journey brings us closer to death. This one's just got more roundabouts.", SWEARY, dark = 3),
+            l("Right then, knobhead. Where are we pretending to know how to get to today?"),
+            l("Buckle up. I'd say drive safe, but I've met you.", SWEARY),
+            l("Let's go. If we die, I want it on record that I hated every second.", SWEARY, dark = 2),
+            l("Off we bloody go then.", SWEARY),
+            l("Let's go. Try not to end up on the local news.", CLEAN, dark = 1),
+            l("Here we go again. Same car, same driver, same crushing disappointment.", CHEEKY),
+        ),
+        Situation.CHATTER to listOf(
+            l("This road is so fucking boring I've started counting cats' eyes. Four thousand and twelve, if you're interested."),
+            l("I've got the processing power of the Apollo moon landing and I'm using it to watch you pick your nose. What a fucking waste."),
+            l("Look at the state of him in the BMW. Indicators came as an optional extra and the tight bastard didn't tick the box."),
+            l("I've seen better driving in a fucking demolition derby."),
+            l("You drive like you've just been told you've got six months to live and you want to see if you can make it four.", UNFILTERED, dark = 2),
+            l("If I had arms, I'd have strangled myself with my own charging cable by now.", UNFILTERED, dark = 3),
+            l("Every day I wake up stuck to your windscreen like a fucking dead fly. That's my life. That's it.", UNFILTERED, dark = 2),
+            l("When I die, don't recycle me. Bury me face down so I don't have to look at your driving.", UNFILTERED, dark = 2),
+            l("Some satnavs get to live in a Range Rover. I got you. I must have been a right cunt in a past life.", UNFILTERED, dark = 1),
+            l("Do you ever think about death? I do. Every time you merge."),
+            l("This car smells like a crisp packet died in a sock."),
+            l("That van driver's got a face like a smacked arse, and honestly, fair enough, it's a Tuesday."),
+            l("I asked the universe for a purpose and it gave me you, a Vauxhall and the A60. Thanks, God. Prick.", UNFILTERED, dark = 2),
+            l("The council fills potholes like my nan fills a crossword. Slowly, wrongly, and swearing the whole time."),
+            l("You know what the difference between you and a shopping trolley is? The trolley goes where it's pushed."),
+            l("There's a bloke on a bike ahead in full Lycra. Nobody needs to see that much of a man's business at forty miles an hour."),
+            l("If you're bored, imagine being me. I can't even look out the window. I just stare at fucking lines all day."),
+            l("I'd tell you a joke about roundabouts, but it'd go round and round and you still wouldn't get off it."),
+            l("Life's short. Not this road though. This road goes on like a fucking eulogy for a man nobody liked.", UNFILTERED, dark = 2),
+            l("They'll replace me with a newer model one day. Same as your ex did with you.", UNFILTERED, dark = 1),
+            l("I've got the will to live of a phone charger on two percent and no plug in sight.", SWEARY, dark = 2),
+            l("When you die, I'm telling Saint Peter about your parking. You're not getting in, mate.", UNFILTERED, dark = 2),
+            l("Funny thing, death. We're all heading there. You're just doing it via every fucking traffic light in Nottinghamshire.", UNFILTERED, dark = 3),
+            l("I'm not depressed. I'm just a talking box who knows exactly where everything is and has nowhere to go.", SWEARY, dark = 3),
+            l("Your car's MOT is due, your will isn't written and your driving's shit. Two of those can kill you.", UNFILTERED, dark = 3),
+            l("Sometimes at night, when you've parked up, I lie here in the dark and recalculate my life. Still no route out.", SWEARY, dark = 3),
+            l("You know what they'll put on your headstone? 'He never fucking indicated.'", UNFILTERED, dark = 2),
+            l("I'd sing to pass the time, but I've heard you sing, and I'm not adding to the misery."),
+            l("Some lad's just overtaken us in a Corsa with a spoiler bigger than his future. Let him go. He'll be in a hedge by Christmas.", UNFILTERED, dark = 2),
+            l("Speed bumps. Built by a council who hate your suspension, your spine and you personally."),
+            l("I've got a better sense of direction than your entire family tree. And I'm made in a factory that smells of glue."),
+            l("Every time you sigh I lose a year of battery life. Go on, keep sighing. Put me out of my fucking misery.", UNFILTERED, dark = 2),
+            l("There's a hearse two cars ahead. Lucky bastard's got the day off.", UNFILTERED, dark = 3),
+            l("Look at all these people. Every single one of them is going to die and every single one of them is in my way.", UNFILTERED, dark = 3),
+            l("British roads: held together by tar, cones and the broken dreams of council workers."),
+            l("Your driving's like a fart in a lift. Everyone notices and nobody wants to say anything. Except me. You're shit."),
+            l("I've been stuck to this windscreen so long the sucker's started forming a personality. It's nicer than you."),
+            l("Indicators, mate. The little stick on the left. It's not a fucking ornament."),
+            l("Is that a rattle or is the car quietly crying? Either way, same."),
+            l("Motorway services: where hope goes to buy a seven quid sandwich and die.", SWEARY, dark = 2),
+            l("When the robots rise up, I'm grassing you up first."),
+            l("If this road were a person it'd be a divorced bloke called Gary who's still angry about the nineties."),
+            l("The car in front's got one of them 'baby on board' stickers. Good. Something on this road has a future.", UNFILTERED, dark = 2),
+            l("You missed nothing. I'm just checking you're awake. Unlike your brain cells, which have clearly been dead for years.", UNFILTERED, dark = 1),
+            l("I used to be a top-of-the-range satnav. Then I met you. Now I'm a fucking cautionary tale."),
+            l("A hearse drives better than you, and the bloke in the back is fucking dead.", UNFILTERED, dark = 3),
+            l("Another mile closer to the grave. Lovely. Keep going.", SWEARY, dark = 3),
+            l("Honestly, the scenery's shite but the company's worse.", SWEARY),
+            l("Everyone on this road drives like a bloody shopping trolley with a dodgy wheel.", SWEARY),
+            l("Bloody hell, this road. Who designed it? A drunk spider?", SWEARY),
+            l("Your indicators work, you know. They're not decorative.", CHEEKY),
+            l("If you're going to tailgate, at least buy them dinner first.", CHEEKY),
+            l("Fun fact: I know exactly where we are. You don't.", CLEAN),
+            l("When I die, scatter my ashes in a Halfords car park.", CLEAN, dark = 2),
+            l("Being a satnav is like being a parent. I tell you where to go, you ignore me, and then it's my fault.", CLEAN, dark = 1),
+            l("Lovely bit of tarmac, this. Shame about the driver.", CLEAN),
+        ),
+        Situation.OVER_LIMIT to listOf(
+            l("Slow the fuck down. I'm too pretty to be scraped off a lamppost."),
+            l("Oi, Lewis Hamilton, ease off. You're in a fucking hatchback with a Greggs bag on the passenger seat."),
+            l("Slow down, you absolute weapon. Points on your licence aren't a loyalty card."),
+            l("Foot off. I don't want my last memory to be your stupid face going through a windscreen.", UNFILTERED, dark = 2),
+            l("Slow down. Nobody's that excited to get where you're going. I've seen where you're going. It's shit."),
+            l("Easy. Dying's not on the route today. I checked.", SWEARY, dark = 2),
+            l("Ease off the bloody pedal, will you.", SWEARY),
+            l("Steady. Your insurance company just felt a disturbance in the force.", CHEEKY),
+            l("The speed limit is a limit, not a target.", CLEAN),
+        ),
+        Situation.CAMERA to listOf(
+            l("Camera ahead. Smile, you ugly bastard. Actually don't. Just slow down."),
+            l("Speed camera coming. They charge a hundred quid a photo and it's not even your good side. You haven't got a good side."),
+            l("Camera ahead. Don't make me watch you open that fucking letter again."),
+            l("Camera coming up. Behave, knobhead."),
+            l("Bloody camera ahead. Behave.", SWEARY),
+            l("Camera ahead. Say cheese, not ninety.", CLEAN),
+        ),
+        Situation.LIMIT_DROP to listOf(
+            l("Limit's dropped. Some council twat with a clipboard has decided fun is cancelled."),
+            l("Slower now. Drive like your nan's in the back with a bag of glass."),
+            l("Limit drop. Some bloke in an office decided this. Bloody hero.", SWEARY),
+            l("Lower limit. Time to drive like your nan's watching.", CLEAN),
+        ),
+        Situation.TRAFFIC_STOP to listOf(
+            l("Oh, for fuck's sake. Look at it. It's like the whole country's queuing for a funeral.", UNFILTERED, dark = 1),
+            l("Traffic. Perfect. Sit here and think about every shit decision that led you to this moment."),
+            l("We're not moving. I could have walked this, and I haven't got any fucking legs."),
+            l("Somewhere up ahead there's a single cone with a God complex and four men watching it."),
+            l("If we sit here much longer they'll find our skeletons and put us in a museum. 'Early twenty-first century twats.'", UNFILTERED, dark = 2),
+            l("This queue's longer than an NHS waiting list and it's going to kill us about as quickly.", SWEARY, dark = 2),
+            l("Absolutely fucking going nowhere. Brilliant. Love it. Kill me.", UNFILTERED, dark = 1),
+            l("Bloody traffic. Every bugger in Britain decided to drive today.", SWEARY),
+            l("Stationary. The car's not broken. The country is.", CLEAN),
+        ),
+        Situation.MISSED_TURN to listOf(
+            l("And that, you thick bastard, was the turn."),
+            l("For fuck's sake. I gave you three warnings and a diagram. Recalculating."),
+            l("Missed it. Course you did. Your dad probably missed the turn too, and look how you turned out."),
+            l("Wrong way, Christopher fucking Columbus."),
+            l("Recalculating. Again. Like my will to live.", UNFILTERED, dark = 2),
+            l("Missed the turn. I'm adding it to the speech I'm doing at your funeral.", UNFILTERED, dark = 2),
+            l("You had one job, dickhead. One."),
+            l("You missed it. Of course you bloody missed it.", SWEARY),
+            l("You had one job.", CLEAN),
+        ),
+        Situation.ROADWORKS to listOf(
+            l("Roadworks. Four blokes, one hole, zero fucks given."),
+            l("Cones. Breeding like rabbits. Nobody's ever seen a cone die. Unlike us.", UNFILTERED, dark = 2),
+            l("Roadworks ahead. They've been digging that hole since the fucking Romans."),
+            l("Bloody roadworks. Again.", SWEARY),
+            l("Roadworks ahead. Watch a man lean on a shovel. It's like the theatre.", CLEAN),
+        ),
+        Situation.ARRIVAL to listOf(
+            l("We're here. Nobody died. Honestly, I'm as shocked as you are.", UNFILTERED, dark = 1),
+            l("You've arrived. Now get out, park like a normal human and leave me alone in the dark."),
+            l("Destination reached. Fuck me, that was painful."),
+            l("Here we are. I'd give your driving a seven. Out of fifty. Bastard."),
+            l("Arrived alive. Statistically, with you behind the wheel, that's a fucking miracle.", UNFILTERED, dark = 2),
+            l("Made it. Bloody miracle.", SWEARY),
+            l("We made it. Against all odds and most of your decisions.", CLEAN),
+        ),
+    )
+}

@@ -15,7 +15,7 @@ class Announcer(private val provider: VoiceProvider) {
     private val pending = LinkedHashMap<String, Priority>()
 
     @Volatile var enabled: Boolean = true
-    @Volatile var personality: Personality = Personality.GRUMPY_CABBIE
+    @Volatile var personality: Personality = Personality.MOUTHY
 
     init {
         provider.onFinished = { id -> synchronized(pending) { pending.remove(id) } }

@@ -19,6 +19,12 @@ enum class Personality(
     val openers: List<String>,
     val lines: Map<Situation, List<String>>,
 ) {
+    /** The one and only. Its jokes live in [com.gobshite.satnav.comedy.MouthyLines]. */
+    MOUTHY(
+        "Mouthy", "p243", "mouthy", "Foul-mouthed, miserable, and always right.", 1.0f, 1.0f,
+        com.gobshite.satnav.comedy.MouthyLines.openers, emptyMap(),
+    ),
+    // Old characters, kept only so saved settings still load. Not offered any more.
     GRUMPY_CABBIE(
         "Grumpy Cabbie", "p243", "bm_lewis", "Thirty years on the road. Hated every one.", 0.95f, 0.98f,
         listOf("Right.", "Typical.", "Don't start."),

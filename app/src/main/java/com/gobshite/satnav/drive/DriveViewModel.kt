@@ -97,7 +97,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         }
         val installed = britishVoices.value.filter { it.installed }.map { it.info.id }.toSet()
         return VoicePlan(
-            s.voiceStyle, regional, PiperCatalogue.naturalKey(s.personality.naturalVoice),
+            s.voiceStyle, regional, PiperCatalogue.naturalKey(if (s.personality == com.gobshite.satnav.voice.Personality.MOUTHY) "mouthy_" + "abc"[s.mouthyVoice.coerceIn(0, 2)] else s.personality.naturalVoice),
             s.voiceName.takeUnless { it.startsWith("piper:") }?.ifBlank { null },
             s.personality, s.comedyLevel, s.darkness, installed,
         )

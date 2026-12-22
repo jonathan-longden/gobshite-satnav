@@ -171,7 +171,7 @@ private data class MenuItem(val number: Int, val title: String, val subtitle: St
 fun MainMenu(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val items = listOf(
         MenuItem(1, "Navigate", "Postcode or place", Screen.NAVIGATE),
-        MenuItem(2, "Choose your voice", "8 characters", Screen.VOICE),
+        MenuItem(2, "Voice", "Mouthy's voice and downloads", Screen.VOICE),
         MenuItem(3, "Comedy settings", "Filth, darkness, frequency", Screen.COMEDY),
         MenuItem(4, "Speed settings", "Warnings, tolerance, cameras", Screen.SPEED),
         MenuItem(5, "Map & offline search", "Dark or light, search with no signal", Screen.MAP),
@@ -269,20 +269,19 @@ fun VoiceScreen(
             natural.error?.let { Text(it, color = GColors.Danger, fontSize = 13.sp) }
         }
         if (settings.voiceStyle != VoiceStyle.REGIONAL && natural?.installed == true) {
-            Note("Natural voice for this character: ${settings.personality.naturalVoice.substringAfter('_').replaceFirstChar { it.uppercase() }}. Jokes are prepared in the background after you change character — give it a minute or two.")
+            Note("Mouthy's own voice. Jokes are prepared in the background — give it a minute or two after first install.")
         }
 
-        SectionTitle("Character")
-        RadioList(
-            options = Personality.entries.toList(),
-            selected = settings.personality,
-            label = { it.displayName },
-            sub = { p -> p.tagline },
-        ) { p -> onChoosePersonality(p) }
+        SectionTitle("Mouthy")
+        Note("One voice, all mouth. Foul-mouthed, miserable, and always right. Tone him down in Comedy settings if the kids are in the car.")
+        Note("His voice (needs the natural voices):")
+        RadioList(listOf(0, 1, 2), settings.mouthyVoice, { listOf("Gruff", "Smooth", "Rough")[it] }, { listOf("Deep and fed up", "Bit posher, still bitter", "Gravelly, been through it")[it] }) { v ->
+            onChange { it.copy(mouthyVoice = v) }
+        }
 
         if (pack?.installed == true) {
             Spacer(Modifier.size(8.dp))
-            SwitchRow("Own voice per character", "Each character speaks with a different voice", settings.matchVoice, onSetMatchVoice)
+            SwitchRow("Mouthy's own voice", "Off lets you pick one of the other voices below", settings.matchVoice, onSetMatchVoice)
         }
         SwitchRow("Voice on", "Off mutes everything, including warnings", settings.voiceEnabled) { v ->
             onChange { it.copy(voiceEnabled = v) }
@@ -293,7 +292,7 @@ fun VoiceScreen(
             modifier = Modifier.clickable { showMore = !showMore }.padding(vertical = 18.dp),
         )
         if (showMore) {
-            if (usingPack) Note("Turn off \"Own voice per character\" to use one of these for everyone.")
+            if (usingPack) Note("Turn off \"Mouthy's own voice\" to use one of these instead.")
             britishVoices.filter { it.info.id != PiperCatalogue.PACK_ID && it.info.id != PiperCatalogue.NATURAL_ID }.forEachIndexed { i, v ->
                 if (i > 0) Hairline()
                 val inUse = !usingPack && settings.voiceName == v.info.settingKey
