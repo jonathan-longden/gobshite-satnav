@@ -63,7 +63,7 @@ shot 0-start
 adb shell input swipe 540 900 540 900 1500; sleep 8; shot 0-longpress
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Report" "What's ahead" report-open
-tapwait "Animal on road" "Cheers" report-send
+tapwait "Animal on road" "Animal on road reported" report-send
 sleep 3
 adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-idle.txt
 tapwait "Menu" "Mouth" menu
@@ -78,15 +78,15 @@ adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-end.txt
 echo "=== Round 2: with both voice packs downloaded and jokes being prepared ==="
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Menu" "Mouth" menu2
-tapwait "Voice" "Voice style" voice2
+tapwait "Voice" "VOICE STYLE" voice2
 tapwait "Natural everything" "Natural everything" natural
 echo "waiting for downloads..."; sleep 200
 adb shell input keyevent KEYCODE_BACK; sleep 2
-tapwait "Voice" "Voice style" voice3
+tapwait "Voice" "VOICE STYLE" voice3
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Comedy settings" "Clean" comedy2
 adb shell input keyevent KEYCODE_BACK; sleep 2
-tapwait "Speed settings" "olerance" speed2
+tapwait "Speed settings" "Over-limit warnings" speed2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Where to?" "ostcode" search2

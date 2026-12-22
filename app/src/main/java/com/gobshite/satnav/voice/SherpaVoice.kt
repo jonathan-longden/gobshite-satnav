@@ -141,11 +141,14 @@ class SherpaVoice(
     }
 
     private fun resolveSpeaker(info: PiperVoiceInfo, speaker: String?): Int =
-        speaker?.let { speakerMap[it] } ?: if (info.type == ModelType.KOKORO) 9 else 0
+        speaker?.let { speakerMap[it] } ?: if (info.type == ModelType.KOKORO) 51 else 0
 
     private fun describe(info: PiperVoiceInfo, speaker: String?): String = when {
         info.type == ModelType.KOKORO && speaker != null ->
-            "Natural voice · " + speaker.substringAfter('_').replaceFirstChar { it.uppercase() }
+            "Natural voice · " + when (speaker) {
+                "mouthy_a" -> "Mouthy (Gruff)"; "mouthy_b" -> "Mouthy (Smooth)"; "mouthy_c" -> "Mouthy (Rough)"
+                else -> speaker.substringAfter('_').replaceFirstChar { it.uppercase() }
+            }
         else -> info.title
     }
 
