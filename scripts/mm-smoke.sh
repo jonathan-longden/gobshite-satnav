@@ -92,6 +92,9 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Where to?" "ostcode" search2
 shot 9-map
 echo "=== Round 3: pick the Yorkshire voice, then drive ==="
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+shot 9b-before-menu
 tapwait "Menu" "Mouth" menu3
 tapwait "Voice" "VOICE STYLE" voice4
 for k in 1 2 3 4 5; do adb shell input swipe 540 1700 540 700 300; sleep 1; done
