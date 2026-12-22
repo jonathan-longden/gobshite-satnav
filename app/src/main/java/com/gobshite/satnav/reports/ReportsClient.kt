@@ -13,9 +13,22 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-enum class ReportKind(val key: String, val label: String) {
-    POLICE("police", "Police"),
-    MOBILE_CAMERA("mobile_camera", "Speed van"),
+/**
+ * What drivers can report. [spoken] is said to drivers heading towards it; [warnM] is how
+ * far ahead they hear about it; [colour] is the banner/button colour (ARGB).
+ */
+enum class ReportKind(val key: String, val label: String, val icon: String, val spoken: String, val warnM: Double, val colour: Long) {
+    POLICE("police", "Police", "🚓", "Police reported ahead.", 1_000.0, 0xFF00E5FF),
+    MOBILE_CAMERA("mobile_camera", "Speed van", "📷", "Mobile speed camera reported ahead.", 1_000.0, 0xFFFFB300),
+    ACCIDENT("accident", "Accident", "💥", "Accident reported ahead. Take care.", 1_500.0, 0xFFFF3B3B),
+    TRAFFIC("traffic", "Traffic jam", "🚗", "Traffic jam reported ahead.", 2_000.0, 0xFFFF8A00),
+    ROADWORKS("roadworks", "Roadworks", "🚧", "Roadworks reported ahead.", 1_000.0, 0xFFFF8A00),
+    FLOOD("flood", "Flooding", "🌊", "Flooding reported ahead. Don't drive through deep water.", 1_500.0, 0xFF3D8BFF),
+    BREAKDOWN("breakdown", "Broken down car", "🛑", "Broken down vehicle reported ahead.", 1_000.0, 0xFFFFB300),
+    DEBRIS("debris", "Object in road", "📦", "Object in the road reported ahead.", 800.0, 0xFFFFB300),
+    POTHOLE("pothole", "Pothole", "🕳️", "Pothole reported ahead.", 400.0, 0xFFB07CFF),
+    ICE("ice", "Ice", "🧊", "Ice reported ahead. Gently does it.", 1_000.0, 0xFF9BE7FF),
+    ANIMAL("animal", "Animal on road", "🦌", "Animal on the road reported ahead.", 800.0, 0xFF7CFF6B),
 }
 
 data class RoadReport(val id: Long, val kind: ReportKind, val lat: Double, val lon: Double, val heading: Double?, val createdMs: Long)

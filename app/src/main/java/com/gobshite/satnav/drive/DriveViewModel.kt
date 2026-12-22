@@ -202,7 +202,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     private fun reportAhead(loc: Location, heading: Double?, now: Long): ReportAheadUi? {
         val best = reports.mapNotNull { r ->
             val d = Geo.distanceM(loc.latitude, loc.longitude, r.lat, r.lon)
-            if (d > 1_000) return@mapNotNull null
+            if (d > r.kind.warnM) return@mapNotNull null
             if (heading != null && d > 60) {
                 val bearing = Geo.bearingDeg(loc.latitude, loc.longitude, r.lat, r.lon)
                 if (kotlin.math.abs(Geo.angleDiff(heading, bearing)) > 45) return@mapNotNull null
@@ -214,7 +214,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         return ReportAheadUi(best.first.kind, best.second, ((now - best.first.createdMs) / 60_000L).toInt().coerceAtLeast(0))
             .also { if (best.first.id !in reportsAnnounced && settings.value.cameraAlerts) {
                 reportsAnnounced += best.first.id
-                announcer.say(if (best.first.kind == com.gobshite.satnav.reports.ReportKind.POLICE) com.gobshite.satnav.voice.Phrases.POLICE else com.gobshite.satnav.voice.Phrases.VAN, Priority.SAFETY)
+                announcer.say(best.first.kind.spoken, Priority.SAFETY)
             } }
     }
 
@@ -222,7 +222,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     fun sendReport(kind: com.gobshite.satnav.reports.ReportKind) {
         val loc = _state.value.location ?: run { flash("No GPS yet — can't report"); return }
         val now = System.currentTimeMillis()
-        if (now - lastSentReportMs < 60_000L) { flash("Already reported — thanks"); return }
+        if (now - lastSentReportMs < 20_000L) { flash("Already reported — thanks"); return }
         lastSentReportMs = now
         viewModelScope.launch {
             try {

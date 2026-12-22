@@ -41,6 +41,9 @@ for m in re.finditer(r'<node [^>]*>', s):
   echo "TAP $name: '$expect' never showed"; shot "stuck-$name"
 }
 shot 0-start
+tapwait "Report" "What's ahead" report-open
+tapwait "🦌  Animal on road" "Cheers" report-send
+sleep 3
 adb shell top -b -n 1 -H -p $PID | head -25 > smoke/cpu-idle.txt
 tapwait "Menu" "Choose your voice" menu
 tapwait "Choose your voice" "Character" voice

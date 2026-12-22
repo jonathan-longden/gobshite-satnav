@@ -133,16 +133,29 @@ fun DriveScreen(
                 RoutePreviewSheet(preview, settings, onSelectRoute, onStart, onEnd, onSetAvoid, barMod)
             } else {
                 var reporting by remember { androidx.compose.runtime.mutableStateOf(false) }
-                Row(barMod, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (reporting) {
-                        ReportChoice("Police", GColors.Accent, Modifier.weight(1f)) { reporting = false; onReport(com.gobshite.satnav.reports.ReportKind.POLICE) }
-                        ReportChoice("Speed van", GColors.Amber, Modifier.weight(1f)) { reporting = false; onReport(com.gobshite.satnav.reports.ReportKind.MOBILE_CAMERA) }
-                        ReportChoice("✕", GColors.TextDim, Modifier.width(56.dp)) { reporting = false }
-                    } else {
-                        ReportChoice("Report", GColors.Amber, Modifier.width(110.dp)) { reporting = true }
-                        Spacer(Modifier.weight(1f))
-                        GhostIcon(Icons.Filled.LocationOn, "Re-centre map", GColors.Accent) { recentre++ }
+                if (reporting) {
+                    // Big two-column grid: one tap reports and closes.
+                    Column(
+                        barMod.clip(StripShape).background(Glass).border(1.dp, GColors.Amber.copy(alpha = 0.5f), StripShape).padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("What's ahead?", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.padding(start = 4.dp))
+                        com.gobshite.satnav.reports.ReportKind.entries.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { k ->
+                                    ReportChoice("${k.icon}  ${k.label}", Color(k.colour), Modifier.weight(1f)) { reporting = false; onReport(k) }
+                                }
+                                if (pair.size == 1) ReportChoice("✕  Cancel", GColors.TextDim, Modifier.weight(1f)) { reporting = false }
+                            }
+                        }
+                        if (com.gobshite.satnav.reports.ReportKind.entries.size % 2 == 0) {
+                            ReportChoice("✕  Cancel", GColors.TextDim, Modifier.fillMaxWidth()) { reporting = false }
+                        }
                     }
+                } else Row(barMod, verticalAlignment = Alignment.CenterVertically) {
+                    ReportChoice("Report", GColors.Amber, Modifier.width(110.dp)) { reporting = true }
+                    Spacer(Modifier.weight(1f))
+                    GhostIcon(Icons.Filled.LocationOn, "Re-centre map", GColors.Accent) { recentre++ }
                 }
                 BottomStrip(state, navigating, onOpenSearch, onOpenMenu, onEnd, barMod)
             }
@@ -322,7 +335,7 @@ private fun CameraBar(distanceM: Double, limit: Int?, modifier: Modifier) {
 @Composable
 private fun ReportChoice(label: String, colour: Color, modifier: Modifier, onClick: () -> Unit) {
     Text(
-        label, color = colour, fontWeight = FontWeight.Black, fontSize = 17.sp, textAlign = TextAlign.Center,
+        label, color = colour, fontWeight = FontWeight.Black, fontSize = 16.sp, textAlign = TextAlign.Center, maxLines = 1,
         modifier = modifier.clip(StripShape).background(Glass).border(1.5.dp, colour, StripShape)
             .clickable(onClick = onClick).padding(vertical = 14.dp),
     )
@@ -330,18 +343,18 @@ private fun ReportChoice(label: String, colour: Color, modifier: Modifier, onCli
 
 @Composable
 private fun ReportBar(r: com.gobshite.satnav.drive.ReportAheadUi, modifier: Modifier) {
-    val police = r.kind == com.gobshite.satnav.reports.ReportKind.POLICE
-    val colour = if (police) GColors.Accent else GColors.Amber
+    val colour = Color(r.kind.colour)
     val yards = (Geo.metresToYards(r.distanceM) / 10).roundToInt() * 10
     Row(
         modifier.clip(StripShape).background(Glass).border(1.5.dp, colour, StripShape)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (police) "🚓" else "📷", fontSize = 22.sp)
+        Text(r.kind.icon, fontSize = 22.sp)
         Spacer(Modifier.width(10.dp))
-        Text(if (police) "Police reported" else "Speed van reported", color = colour, fontWeight = FontWeight.Black, fontSize = 17.sp, modifier = Modifier.weight(1f))
-        Text("$yards yd · ${r.minutesAgo} min ago", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("${r.kind.label} reported", color = colour, fontWeight = FontWeight.Black, fontSize = 17.sp, modifier = Modifier.weight(1f))
+        val ago = if (r.minutesAgo < 120) "${r.minutesAgo} min ago" else "${r.minutesAgo / 60} h ago"
+        Text("$yards yd · $ago", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 

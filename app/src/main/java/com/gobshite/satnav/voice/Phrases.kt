@@ -27,6 +27,7 @@ object Phrases {
             limits.map(::limit) + limits.map(::limitShort) +
             (1..11).map { cameraIn(it * 50) } +
             listOf(RECALCULATING, ZONE_START, ZONE_END, ZONE_OVER, POLICE, VAN, THANKS) +
+            com.gobshite.satnav.reports.ReportKind.entries.map { it.spoken } +
             (15..99).map(::doing)
     }
 }
