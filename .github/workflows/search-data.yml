@@ -23,14 +23,14 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           pip install --quiet osmium pyproj
       - name: Download OpenStreetMap (Great Britain)
-        run: curl -sSfL -o gb.osm.pbf https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf && ls -la gb.osm.pbf
+        run: curl -sSfL --retry 8 --retry-delay 30 --retry-all-errors -o gb.osm.pbf https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf && ls -la gb.osm.pbf
       - name: Keep only what search needs
         run: |
           osmium tags-filter gb.osm.pbf n/place nw/highway nw/amenity nw/shop nw/tourism nw/leisure nw/railway=station nw/aeroway=aerodrome -o small.osm.pbf -O
           rm gb.osm.pbf && ls -la small.osm.pbf
       - name: Download postcodes (OS Code-Point Open)
         run: |
-          curl -sSfL -o codepoint.zip "https://api.os.uk/downloads/v1/products/CodePointOpen/downloads?area=GB&format=CSV&redirect" || echo "postcodes unavailable"
+          curl -sSfL --retry 5 --retry-delay 20 --retry-all-errors -o codepoint.zip "https://api.os.uk/downloads/v1/products/CodePointOpen/downloads?area=GB&format=CSV&redirect" || echo "postcodes unavailable"
           ls -la codepoint.zip || true
       - name: Build database
         run: |
