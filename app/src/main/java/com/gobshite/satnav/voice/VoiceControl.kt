@@ -62,7 +62,6 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
         if (!hasMicPermission()) return
         wakeWanted = true
         if (thread?.isAlive == true) return
-        _state.value = MicState.WAITING_FOR_WAKE
         val th = Thread({ wakeLoop() }, "mouthy-wake").apply { priority = Thread.MIN_PRIORITY }
         thread = th
         th.start()
@@ -95,8 +94,8 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
                     ),
                     maxActivePaths = 4,
                     keywordsFile = "kws/keywords.txt",
-                    keywordsScore = 1.5f,
-                    keywordsThreshold = 0.1f,
+                    keywordsScore = 2.0f,
+                    keywordsThreshold = 0.08f,
                     numTrailingBlanks = 1,
                 ),
             )
@@ -108,18 +107,21 @@ class VoiceControl(private val context: Context, private val isSpeaking: () -> B
         val rec = runCatching {
             AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, rate))
         }.getOrNull()
-        if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) { kws.release(); _state.value = MicState.OFF; return }
+        if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+            Log.w("MM-VOICE", "couldn't open the microphone"); kws.release(); _state.value = MicState.OFF; return
+        }
         var stream = kws.createStream("")
         val buf = ShortArray(1600) // 0.1 s
         val floats = FloatArray(buf.size)
         try {
             rec.startRecording()
             Log.i("MM-VOICE", "wake word listening")
+            if (thread === Thread.currentThread()) _state.value = MicState.WAITING_FOR_WAKE
             while (wakeWanted && !Thread.currentThread().isInterrupted && thread === Thread.currentThread()) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
-                // Don't let Mouthy wake himself up.
-                if (isSpeaking() || _state.value == MicState.LISTENING || _state.value == MicState.THINKING) continue
+                // Always listening (Mouthy never says his own name, so he can't wake himself up).
+                if (_state.value == MicState.LISTENING || _state.value == MicState.THINKING) continue
                 for (i in 0 until n) floats[i] = buf[i] / 32768f
                 stream.acceptWaveform(if (n == floats.size) floats else floats.copyOf(n), rate)
                 while (kws.isReady(stream)) {
