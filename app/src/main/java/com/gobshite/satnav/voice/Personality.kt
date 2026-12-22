@@ -20,6 +20,7 @@ enum class Personality(
     val lines: Map<Situation, List<String>>,
 ) {
     /** The one and only. Its jokes live in [com.gobshite.satnav.comedy.MouthyLines]. */
+    // Voices he can speak with are listed in [MouthyVoices].
     MOUTHY(
         "Mouthy", "p243", "mouthy", "Foul-mouthed, miserable, and always right.", 1.0f, 1.0f,
         com.gobshite.satnav.comedy.MouthyLines.openers, emptyMap(),

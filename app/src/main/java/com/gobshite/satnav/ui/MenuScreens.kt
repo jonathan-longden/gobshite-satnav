@@ -221,6 +221,7 @@ fun VoiceScreen(
     onDownload: (PiperVoiceInfo) -> Unit,
     onDelete: (PiperVoiceInfo) -> Unit,
     onBack: () -> Unit,
+    onChooseMouthy: (com.gobshite.satnav.voice.MouthyVoiceChoice) -> Unit = {},
 ) {
     val context = LocalContext.current
     val pack = britishVoices.firstOrNull { it.info.id == PiperCatalogue.PACK_ID }
@@ -274,15 +275,24 @@ fun VoiceScreen(
 
         SectionTitle("Mouthy")
         Note("One voice, all mouth. Foul-mouthed, miserable, and always right. Tone him down in Comedy settings if the kids are in the car.")
-        Note("His voice (needs the natural voices):")
-        RadioList(listOf(0, 1, 2), settings.mouthyVoice, { listOf("Gruff", "Smooth", "Rough")[it] }, { listOf("Deep and fed up", "Bit posher, still bitter", "Gravelly, been through it")[it] }) { v ->
-            onChange { it.copy(mouthyVoice = v) }
+        SectionTitle("Mouthy's voice")
+        val choices = com.gobshite.satnav.voice.MouthyVoices.all
+        val current = when {
+            settings.voiceStyle == VoiceStyle.REGIONAL && settings.voiceName.startsWith("piper:") -> choices.firstOrNull { it.key == settings.voiceName }
+            settings.voiceStyle != VoiceStyle.REGIONAL -> choices.getOrNull(settings.mouthyVoice)
+            else -> null
         }
+        RadioList(choices, current, { it.title }, { c ->
+            val v = britishVoices.firstOrNull { it.info.settingKey == c.key.substringBefore('#') }
+            when {
+                v == null -> c.sub
+                v.progress != null -> "Downloading… ${(v.progress * 100).roundToInt()}% — switches over by itself"
+                !v.installed -> c.sub + " · ${v.info.sizeMb} MB download"
+                else -> c.sub
+            }
+        }) { c -> onChooseMouthy(c) }
+        Note("Accent voices are real people, so the accent's there but gentler than down the pub. They speak instantly. The three natural ones sound smoothest.")
 
-        if (pack?.installed == true) {
-            Spacer(Modifier.size(8.dp))
-            SwitchRow("Mouthy's own voice", "Off lets you pick one of the other voices below", settings.matchVoice, onSetMatchVoice)
-        }
         SwitchRow("Voice on", "Off mutes everything, including warnings", settings.voiceEnabled) { v ->
             onChange { it.copy(voiceEnabled = v) }
         }

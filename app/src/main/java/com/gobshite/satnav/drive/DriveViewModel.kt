@@ -148,6 +148,18 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         }
     }
 
+    /** Pick Mouthy's voice from the one list: a natural blend or an accent. Downloads what it needs. */
+    fun chooseMouthyVoice(c: com.gobshite.satnav.voice.MouthyVoiceChoice) {
+        val info = PiperCatalogue.byKey(c.key) ?: return
+        val updated = if (c.natural) settings.value.copy(
+            mouthyVoice = "abc".indexOf(c.id.last()).coerceAtLeast(0), voiceName = "", matchVoice = false,
+            voiceStyle = if (settings.value.voiceStyle == VoiceStyle.REGIONAL) VoiceStyle.NATURAL else settings.value.voiceStyle,
+        ) else settings.value.copy(voiceName = c.key, matchVoice = false, voiceStyle = VoiceStyle.REGIONAL)
+        updateSettings { updated }
+        if (!app.downloads.isInstalled(info)) app.downloads.download(info) // it switches over by itself when done
+        else { applyVoice(updated); sampleWhenReady() }
+    }
+
     /** Pick one voice for everyone (from "Other voices"). */
     fun chooseVoice(key: String) {
         val updated = settings.value.copy(voiceName = key, matchVoice = false, voiceStyle = VoiceStyle.REGIONAL)

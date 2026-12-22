@@ -68,6 +68,7 @@ class VoiceRouter(
 
     /** Called by the view model whenever settings change. */
     fun configure(style: VoiceStyle, regionalKey: String?, naturalKey: String?, phoneVoice: String?) {
+        android.util.Log.i("MM-VOICE", "configure style=$style regional=$regionalKey natural=$naturalKey")
         val rk = regionalKey?.takeIf { regional.isInstalled(it) }
         val nk = naturalKey?.takeIf { style != VoiceStyle.REGIONAL && natural.isInstalled(it) }
         config.value = Config(style, rk, nk)
@@ -109,8 +110,12 @@ class VoiceRouter(
     override fun speakParts(parts: List<String>, utteranceId: String, interrupt: Boolean, isJoke: Boolean) {
         val c = config.value
         val useClips = isJoke || c.style == VoiceStyle.NATURAL
-        if (useClips && c.naturalKey != null && natural.status.value.ready && natural.playClips(parts, utteranceId, interrupt)) return
-        live.speak(parts.joinToString(" "), utteranceId, interrupt)
+        if (useClips && c.naturalKey != null && natural.status.value.ready && natural.playClips(parts, utteranceId, interrupt)) {
+            android.util.Log.i("MM-VOICE", "clips ${c.naturalKey} style=${c.style}"); return
+        }
+        val l = live
+        android.util.Log.i("MM-VOICE", "live ${if (l === regional) "regional ${regional.loadedKey}" else if (l === natural) "natural ${natural.loadedKey}" else "PHONE"} style=${c.style} wanted=${c.regionalKey}")
+        l.speak(parts.joinToString(" "), utteranceId, interrupt)
     }
 
     override fun setDelivery(pitch: Float, rate: Float) = live.setDelivery(pitch, rate)

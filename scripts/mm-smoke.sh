@@ -91,6 +91,20 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapwait "Where to?" "ostcode" search2
 shot 9-map
+echo "=== Round 3: pick the Yorkshire voice, then drive ==="
+tapwait "Menu" "Mouth" menu3
+tapwait "Voice" "VOICE STYLE" voice4
+for k in 1 2 3 4 5; do adb shell input swipe 540 1700 540 700 300; sleep 1; done
+tapwait "Yorkshire lad" "Yorkshire lad" pick-yorkshire
+echo "waiting for the voice pack..."; sleep 150
+shot 10-yorkshire
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# Drive north up Mansfield Road at ~30 mph so the map speaks.
+lat=52.9548
+for i in $(seq 1 60); do lat=$(python3 -c "print(round($lat+0.00012,6))"); adb emu geo fix -1.1505 $lat >/dev/null; sleep 1; done
+shot 11-driving
+echo "--- voice log ---"; adb logcat -d | grep MM-VOICE | tail -40
 adb shell dumpsys gfxinfo $APP | grep -E "Total frames|Janky|percentile|Slow UI|Slow bitmap|Frame deadline" > smoke/gfx.txt
 adb logcat -d > smoke/logcat.txt
 echo "--- stalls ---"; grep -A12 "MM-STALL" smoke/logcat.txt | head -120
