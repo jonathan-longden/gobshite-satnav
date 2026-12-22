@@ -64,7 +64,7 @@ shot 0-start
 adb shell input swipe 540 900 540 900 1500; sleep 8; shot 0-longpress
 adb shell input keyevent KEYCODE_BACK; sleep 2
 # Talk button: should hand the mic to the phone's recogniser and then go back to listening for "Mouthy".
-tapwait 'Say "Mouthy"' 'Listening' talk || true
+tapwait 'Say Mouthy' 'Listening' talk || true
 sleep 12; shot 0-talk
 adb logcat -d | grep MM-VOICE | tail -8
 tapwait "Report" "What's ahead" report-open

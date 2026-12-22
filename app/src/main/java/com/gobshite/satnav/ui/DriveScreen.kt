@@ -165,7 +165,7 @@ fun DriveScreen(
                         when (micState) {
                             com.gobshite.satnav.voice.MicState.LISTENING -> "🎙 Listening…"
                             com.gobshite.satnav.voice.MicState.THINKING -> "🎙 …"
-                            com.gobshite.satnav.voice.MicState.WAITING_FOR_WAKE -> "🎙 Say \"Mouthy\""
+                            com.gobshite.satnav.voice.MicState.WAITING_FOR_WAKE -> "🎙 Say Mouthy"
                             else -> "🎙 Talk"
                         },
                         if (listening) GColors.Ok else GColors.Accent, Modifier.width(170.dp),
