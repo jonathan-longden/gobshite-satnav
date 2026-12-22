@@ -73,6 +73,7 @@ fun DriveScreen(
     onSetAvoid: (Boolean, Boolean) -> Unit,
     onToggleFavourite: (Place) -> Unit,
     onReport: (com.gobshite.satnav.reports.ReportKind) -> Unit = {},
+    onLongPress: (com.gobshite.satnav.roaddata.LatLon) -> Unit = {},
 ) {
     var recentre by remember { mutableIntStateOf(0) }
 
@@ -103,6 +104,8 @@ fun DriveScreen(
             altRoutes = altRoutes,
             destination = destination,
             cameraMode = camMode,
+            // Not mid-journey: a stray hold while driving shouldn't swap the route.
+            onLongPress = { if (navigating == null) onLongPress(it) },
         )
 
         Column(

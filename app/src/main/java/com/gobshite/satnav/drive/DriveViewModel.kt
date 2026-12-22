@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -317,6 +318,9 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
             val natural = PiperCatalogue.info(PiperCatalogue.NATURAL_ID)
             kotlinx.coroutines.delay(1500)
             if (wifi && settings.value.voiceStyle != VoiceStyle.REGIONAL && !app.downloads.isInstalled(natural)) app.downloads.download(natural)
+            // Offline search (~80 MB), quietly in the background.
+            kotlinx.coroutines.delay(5000)
+            if (wifi && !app.offlineSearch.installed) downloadOfflineSearch()
         }
         // As soon as a route is on screen, get its directions ready in the natural voice.
         viewModelScope.launch {
@@ -474,16 +478,42 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         _search.value = SearchUi(loading = true)
         val near = _state.value.location?.let { LatLon(it.latitude, it.longitude) }
         searchJob = viewModelScope.launch {
+            // Offline first (instant, works with no signal), then the online search adds
+            // house numbers and anything newer. If online fails we still have offline.
+            val offline = withContext(Dispatchers.IO) { runCatching { app.offlineSearch.search(query, near) }.getOrDefault(emptyList()) }
+            if (offline.isNotEmpty()) _search.value = SearchUi(loading = true, results = offline, searched = true)
             _search.value = try {
-                val results = app.searchClient.search(query, near)
+                val online = viewModelScope.async(Dispatchers.IO) { app.searchClient.search(query, near) }
+                    .let { job -> kotlinx.coroutines.withTimeoutOrNull(if (offline.isEmpty()) 20_000L else 6_000L) { job.await() } }
+                    ?: if (offline.isNotEmpty()) emptyList() else throw java.io.IOException("timeout")
+                val results = (online + offline.filter { o -> online.none { it.sameAs(o) || (it.name == o.name && it.address.contains(o.address.substringBefore(","))) } }).take(15)
                 SearchUi(results = results, searched = true, error = if (results.isEmpty()) "Nothing found. Try a postcode or a town name." else null)
             } catch (e: Exception) {
-                SearchUi(searched = true, error = "Search failed — check your signal and try again.")
+                if (offline.isNotEmpty()) SearchUi(results = offline, searched = true)
+                else SearchUi(searched = true, error = if (app.offlineSearch.installed) "Nothing found offline. Try a postcode or a town name."
+                    else "No signal, and offline search isn't downloaded yet. It downloads by itself on Wi-Fi, or from Menu › Offline search.")
             }
         }
     }
 
     fun clearSearch() { _search.value = SearchUi() }
+
+    val offlineSearchStatus get() = app.offlineSearch.status
+    fun downloadOfflineSearch() {
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            app.offlineSearch.download(okhttp3.OkHttpClient())
+        }, "offline-search").start()
+    }
+    fun deleteOfflineSearch() = app.offlineSearch.delete()
+
+    /** Press-and-hold on the map: name the spot (offline if we can) and show routes to it. */
+    fun dropPin(at: com.gobshite.satnav.roaddata.LatLon) {
+        viewModelScope.launch {
+            val named = withContext(Dispatchers.IO) { runCatching { app.offlineSearch.nameOf(at.lat, at.lon) }.getOrNull() }
+            previewRoute(named ?: Place("Dropped pin", "%.5f, %.5f".format(at.lat, at.lon), at.lat, at.lon))
+        }
+    }
 
     fun previewRoute(place: Place) {
         val s = settings.value

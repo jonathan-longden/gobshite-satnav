@@ -1,0 +1,52 @@
+name: Offline search data
+# Builds the UK offline search database (streets, towns, places, postcodes) that the app
+# downloads, and publishes it on the "search-data" release. Runs monthly and on demand.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 9 * *"
+  push:
+    branches: [main]
+    paths: [scripts/build_search_db.py, .github/workflows/search-data.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install --quiet osmium pyproj
+      - name: Download OpenStreetMap (Great Britain)
+        run: curl -sSfL -o gb.osm.pbf https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf && ls -la gb.osm.pbf
+      - name: Keep only what search needs
+        run: |
+          osmium tags-filter gb.osm.pbf n/place nw/highway nw/amenity nw/shop nw/tourism nw/leisure nw/railway=station nw/aeroway=aerodrome -o small.osm.pbf -O
+          rm gb.osm.pbf && ls -la small.osm.pbf
+      - name: Download postcodes (OS Code-Point Open)
+        run: |
+          curl -sSfL -o codepoint.zip "https://api.os.uk/downloads/v1/products/CodePointOpen/downloads?area=GB&format=CSV&redirect" || echo "postcodes unavailable"
+          ls -la codepoint.zip || true
+      - name: Build database
+        run: |
+          if [ -s codepoint.zip ]; then python3 scripts/build_search_db.py small.osm.pbf uk-search.db codepoint.zip; else python3 scripts/build_search_db.py small.osm.pbf uk-search.db; fi
+          python3 - <<'EOF'
+          import sqlite3
+          d = sqlite3.connect("uk-search.db")
+          print(d.execute("select count(*) from p").fetchone(), d.execute("select count(*) from pc").fetchone())
+          for q in ["mansfield* road* redhill*", "skegness*", "tesco* arnold*"]:
+              print(q, d.execute("select p.name, p.area from f join p on p.id = f.docid where f match ? limit 3", (q,)).fetchall())
+          EOF
+          date -u +%Y%m%d > uk-search.version
+          gzip -9 -k uk-search.db && ls -la uk-search.db*
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view search-data >/dev/null 2>&1 || gh release create search-data --title "Offline search data" --notes "UK streets, places and postcodes for Mouthy Maps offline search. Contains OS data © Crown copyright and database right; © OpenStreetMap contributors (ODbL)." --latest=false
+          gh release upload search-data uk-search.db.gz uk-search.version --clobber

@@ -39,6 +39,7 @@ class GobshiteApp : Application() {
     val comedy = ComedyEngine()
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val searchClient = SearchClient()
+    val offlineSearch by lazy { com.gobshite.satnav.search.OfflineSearch(this) }
     val reports by lazy { com.gobshite.satnav.reports.ReportsClient(this) }
     lateinit var places: PlacesRepository
         private set

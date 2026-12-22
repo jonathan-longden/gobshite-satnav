@@ -174,7 +174,7 @@ fun MainMenu(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
         MenuItem(2, "Choose your voice", "8 characters", Screen.VOICE),
         MenuItem(3, "Comedy settings", "Filth, darkness, frequency", Screen.COMEDY),
         MenuItem(4, "Speed settings", "Warnings, tolerance, cameras", Screen.SPEED),
-        MenuItem(5, "Map settings", "Dark or light", Screen.MAP),
+        MenuItem(5, "Map & offline search", "Dark or light, search with no signal", Screen.MAP),
         MenuItem(6, "Report something on the road", "Use the Report button on the map", null),
         MenuItem(7, "Favourites", "Starred places", Screen.FAVOURITES),
         MenuItem(8, "Recent journeys", "Where you've been", Screen.RECENTS),
@@ -391,11 +391,23 @@ fun SpeedScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) 
 // ---------- Map ----------
 
 @Composable
-fun MapSettingsScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit) {
+fun MapSettingsScreen(
+    settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit,
+    offline: com.gobshite.satnav.search.OfflineSearchStatus? = null, onDownloadOffline: () -> Unit = {}, onDeleteOffline: () -> Unit = {},
+) {
     ScreenScaffold("Map settings", onBack) {
         SectionTitle("Map style")
         RadioList(NightMode.entries.toList(), settings.nightMode, { it.label }) { m -> onChange { it.copy(nightMode = m) } }
-        Note("Map: OpenFreeMap (OpenStreetMap data). Speed cameras show as amber dots.")
+        Note("Map: OpenFreeMap (OpenStreetMap data). Speed cameras show as amber dots. Press and hold anywhere on the map to go there.")
+        if (offline != null) {
+            SectionTitle("Offline search")
+            Note("Every UK street, town, village, postcode and loads of places, on your phone, so search works with no signal. About 80 MB; downloads by itself on Wi-Fi.")
+            Text(offline.progress?.let { "Downloading… ${(it * 100).toInt()}%" } ?: offline.message, fontSize = 16.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+                if (offline.progress == null) NeonButton(if (offline.installed) "Update" else "Download", primary = !offline.installed) { onDownloadOffline() }
+                if (offline.installed && offline.progress == null) NeonButton("Delete") { onDeleteOffline() }
+            }
+        }
     }
 }
 

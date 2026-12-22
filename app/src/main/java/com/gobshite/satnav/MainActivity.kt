@@ -127,6 +127,7 @@ private fun AppContent(vm: DriveViewModel) {
             onSetAvoid = vm::setAvoid,
             onToggleFavourite = vm::toggleFavourite,
             onReport = vm::sendReport,
+            onLongPress = vm::dropPin,
         )
         when (screen) {
             Screen.DRIVE -> Unit
@@ -146,7 +147,10 @@ private fun AppContent(vm: DriveViewModel) {
             )
             Screen.COMEDY -> ComedyScreen(settings, vm::updateSettings, { vm.testLine(it) }, toMenu)
             Screen.SPEED -> SpeedScreen(settings, vm::updateSettings, toMenu)
-            Screen.MAP -> MapSettingsScreen(settings, vm::updateSettings, toMenu)
+            Screen.MAP -> {
+                val offline by vm.offlineSearchStatus.collectAsStateWithLifecycle()
+                MapSettingsScreen(settings, vm::updateSettings, toMenu, offline, vm::downloadOfflineSearch, vm::deleteOfflineSearch)
+            }
             Screen.ABOUT -> AboutScreen(toMenu)
         }
     }

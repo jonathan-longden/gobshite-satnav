@@ -102,7 +102,7 @@ fun NavigateScreen(
             recents.take(8).forEach { p -> PlaceRow(p, favourites.any { it.sameAs(p) }, onPick, onToggleFavourite) }
         }
         Text(
-            "Search: postcodes.io (postcodes) and Photon (OpenStreetMap). Test servers — fair use.",
+            "Search: works offline once the offline search is downloaded (OpenStreetMap, OS Code-Point Open). Online: postcodes.io and Photon.",
             color = GColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp),
         )
     }

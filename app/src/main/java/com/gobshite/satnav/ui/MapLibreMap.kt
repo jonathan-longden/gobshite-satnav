@@ -108,7 +108,9 @@ fun MapLibreMap(
     altRoutes: List<List<LatLon>> = emptyList(),
     destination: LatLon? = null,
     cameraMode: MapCameraMode = MapCameraMode.FOLLOW,
+    onLongPress: (LatLon) -> Unit = {},
 ) {
+    val longPress = androidx.compose.runtime.rememberUpdatedState(onLongPress)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember { MapView(context).apply { onCreate(null) } }
@@ -141,6 +143,11 @@ fun MapLibreMap(
             m.uiSettings.isAttributionEnabled = true
             m.uiSettings.isLogoEnabled = false // logo isn't required; data attribution (ⓘ) stays
             m.uiSettings.attributionGravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+            // Press and hold anywhere to go there.
+            m.addOnMapLongClickListener { p ->
+                mapView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                longPress.value(LatLon(p.latitude, p.longitude)); true
+            }
             map = m
         }
     }
