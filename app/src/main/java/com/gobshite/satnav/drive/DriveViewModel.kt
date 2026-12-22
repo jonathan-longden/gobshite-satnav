@@ -215,6 +215,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
             .also { if (best.first.id !in reportsAnnounced && settings.value.cameraAlerts) {
                 reportsAnnounced += best.first.id
                 announcer.say(best.first.kind.spoken, Priority.SAFETY)
+                if (best.first.kind == com.gobshite.satnav.reports.ReportKind.ROADWORKS) joke(Situation.ROADWORKS, settings.value, now, force = true)
             } }
     }
 

@@ -16,9 +16,26 @@ PID=$(adb shell pidof $APP | tr -d '\r')
 echo "pid=$PID"
 dump() { timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 20 adb exec-out cat /sdcard/ui.xml 2>/dev/null; }
 shot() { timeout 30 adb exec-out screencap -p > "smoke/$1.png" 2>/dev/null; }
+# Close the emulator's own "isn't responding" boxes (it's slow on CI machines).
+dismiss() {
+  for k in 1 2 3; do
+    local x; x=$(dump | python3 -c "
+import sys,re
+s=sys.stdin.read()
+if \"isn't responding\" not in s and 'isn&apos;t responding' not in s: sys.exit()
+for m in re.finditer(r'<node [^>]*>', s):
+    n=m.group(0)
+    if re.search(r' text=\"Wait\"',n):
+        b=list(map(int,re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',n).groups())); print((b[0]+b[2])//2,(b[1]+b[3])//2); break
+")
+    [ -z "$x" ] && return 0
+    echo "(closed an emulator 'not responding' box)"; adb shell input tap $x; sleep 3
+  done
+}
 # tap an element by text or content-desc; report how long until the expected text shows
 tapwait() {
   local what=$1 expect=$2 name=$3
+  dismiss
   local x; x=$(dump | python3 -c "
 import sys,re
 s=sys.stdin.read(); w=sys.argv[1]
@@ -40,6 +57,7 @@ for m in re.finditer(r'<node [^>]*>', s):
   done
   echo "TAP $name: '$expect' never showed"; shot "stuck-$name"
 }
+sleep 20; dismiss
 shot 0-start
 tapwait "Report" "What's ahead" report-open
 tapwait "🦌  Animal on road" "Cheers" report-send
