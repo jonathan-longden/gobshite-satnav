@@ -37,8 +37,11 @@ object PiperCatalogue {
     const val PACK_ID = "vctk"
     const val NATURAL_ID = "kokoro"
 
-    /** Kokoro v0.19 speaker ids for its British voices. */
-    val kokoroSpeakers = mapOf("bf_emma" to 7, "bf_isabella" to 8, "bm_george" to 9, "bm_lewis" to 10)
+    /** Kokoro v1.0 speaker ids for its British voices. */
+    val kokoroSpeakers = mapOf(
+        "bf_alice" to 20, "bf_emma" to 21, "bf_isabella" to 22, "bf_lily" to 23,
+        "bm_daniel" to 24, "bm_fable" to 25, "bm_george" to 26, "bm_lewis" to 27,
+    )
 
     val voices = listOf(
         PiperVoiceInfo(
@@ -49,8 +52,8 @@ object PiperCatalogue {
         ),
         PiperVoiceInfo(
             NATURAL_ID, "Natural British voices",
-            "Much more natural-sounding: George, Lewis, Emma and Isabella. Slower to speak, so directions come a little earlier.",
-            "kokoro-int8-en-v0_19", 103,
+            "Much more natural, with proper British pronunciation: eight voices, one per character. Slower to speak, so directions come a little earlier.",
+            "kokoro-int8-multi-lang-v1_0", 127,
             "Kokoro-82M by hexgrad, Apache 2.0",
             ModelType.KOKORO,
         ),
@@ -122,7 +125,7 @@ class VoiceDownloads(private val context: Context, private val scope: CoroutineS
             val tmp = File(context.cacheDir, "${info.id}.tar.bz2")
             val dest = dir(info)
             try {
-                val req = Request.Builder().url(info.url).header("User-Agent", "MouthyMaps/0.8").build()
+                val req = Request.Builder().url(info.url).header("User-Agent", "MouthyMaps/0.9").build()
                 http.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) throw IllegalStateException("Download failed (HTTP ${resp.code})")
                     val body = resp.body ?: throw IllegalStateException("Empty download")

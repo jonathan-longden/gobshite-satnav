@@ -15,10 +15,11 @@ class ComedyEngine(private val random: Random = Random.Default) {
 
     /** Every line this personality could say at these settings (for pre-rendering). */
     fun allLines(personality: Personality, level: ComedyLevel, darkness: Int): List<String> {
-        val generic = ComedyLibrary.lines.values.flatten()
-            .filter { it.level.rank <= level.rank && it.dark <= darkness }.map { it.text }
+        val ok = { it: ComedyLine -> it.level.rank <= level.rank && it.dark <= darkness }
+        val generic = (ComedyLibrary.lines.values.flatten() + ComedyExtra.lines.values.flatten()).filter(ok).map { it.text }
         val own = personality.lines.values.flatten()
-            .filter { level.rank >= ComedyLevel.SWEARY.rank || !it.contains("bloody", ignoreCase = true) }
+            .filter { level.rank >= ComedyLevel.SWEARY.rank || !it.contains("bloody", ignoreCase = true) } +
+            ComedyExtra.byCharacter[personality].orEmpty().values.flatten().filter(ok).map { it.text }
         return (personality.openers + own + generic).distinct()
     }
 
@@ -29,12 +30,13 @@ class ComedyEngine(private val random: Random = Random.Default) {
         level: ComedyLevel,
         darkness: Int,
     ): List<String>? {
-        val generic = ComedyLibrary.lines[situation].orEmpty()
-            .filter { it.level.rank <= level.rank && it.dark <= darkness }
-            .map { it.text }
+        val ok = { it: ComedyLine -> it.level.rank <= level.rank && it.dark <= darkness }
+        val generic = (ComedyLibrary.lines[situation].orEmpty() + ComedyExtra.lines[situation].orEmpty())
+            .filter(ok).map { it.text }
         // Personality lines are written clean/cheeky, except a few with "bloody"/"numpty".
         val own = personality.lines[situation].orEmpty()
-            .filter { level.rank >= ComedyLevel.SWEARY.rank || !it.contains("bloody", ignoreCase = true) }
+            .filter { level.rank >= ComedyLevel.SWEARY.rank || !it.contains("bloody", ignoreCase = true) } +
+            ComedyExtra.byCharacter[personality]?.get(situation).orEmpty().filter(ok).map { it.text }
 
         val fresh = { list: List<String> -> list.filterNot { it in recent }.ifEmpty { list } }
         val pick: List<String>? = when {
@@ -47,7 +49,7 @@ class ComedyEngine(private val random: Random = Random.Default) {
         }
         pick?.last()?.let {
             recent.addLast(it)
-            if (recent.size > 25) recent.removeFirst()
+            if (recent.size > 60) recent.removeFirst()
         }
         return pick
     }
@@ -55,6 +57,6 @@ class ComedyEngine(private val random: Random = Random.Default) {
     fun chatterDue(nowMs: Long, lastComedyMs: Long, frequency: JokeFrequency): Boolean {
         if (frequency == JokeFrequency.OFF) return false
         if (nowMs - lastComedyMs < frequency.minGapMs) return false
-        return random.nextFloat() < 0.35f
+        return random.nextFloat() < 0.7f
     }
 }

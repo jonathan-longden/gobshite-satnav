@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.jonathanlongden.mouthymaps"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.8.0"
+        versionCode = 12
+        versionName = "0.9.0"
         // Real phones only (keeps the APK smaller): 64-bit and 32-bit ARM.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -20,8 +20,10 @@ data class AppSettings(
     val personality: Personality = Personality.GRUMPY_CABBIE,
     val voiceEnabled: Boolean = true,
     val comedyLevel: ComedyLevel = ComedyLevel.CHEEKY,
-    val darkness: Int = 1,
-    val jokeFrequency: JokeFrequency = JokeFrequency.NORMAL,
+    val darkness: Int = 2,
+    val jokeFrequency: JokeFrequency = JokeFrequency.OFTEN,
+    /** % added to GPS speed so the app matches the car's (legally over-reading) speedo. */
+    val speedoBoost: Int = 0,
     val speedWarnings: Boolean = true,
     val toleranceMph: Int = 2,
     val limitChangeAlerts: Boolean = true,
@@ -55,6 +57,9 @@ class SettingsRepository(private val context: Context) {
         val voiceName = stringPreferencesKey("voice_name")
         val matchVoice = booleanPreferencesKey("match_voice")
         val voiceStyle = stringPreferencesKey("voice_style")
+        val speedoBoost = intPreferencesKey("speedo_boost")
+        // v2 keys so everyone gets the livelier comedy defaults once.
+        val comedyV2 = intPreferencesKey("comedy_v2")
     }
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -78,7 +83,8 @@ class SettingsRepository(private val context: Context) {
             voiceName = p[Keys.voiceName] ?: d.voiceName,
             matchVoice = p[Keys.matchVoice] ?: d.matchVoice,
             voiceStyle = enumOr(p[Keys.voiceStyle], d.voiceStyle),
-        )
+            speedoBoost = (p[Keys.speedoBoost] ?: 0).coerceIn(0, 10),
+        ).let { if (p[Keys.comedyV2] == null) it.copy(darkness = maxOf(it.darkness, d.darkness), jokeFrequency = d.jokeFrequency) else it }
     }
 
     suspend fun update(newSettings: AppSettings) {
@@ -98,6 +104,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.voiceName] = newSettings.voiceName
             p[Keys.matchVoice] = newSettings.matchVoice
             p[Keys.voiceStyle] = newSettings.voiceStyle.name
+            p[Keys.speedoBoost] = newSettings.speedoBoost
+            p[Keys.comedyV2] = 1
         }
     }
 }

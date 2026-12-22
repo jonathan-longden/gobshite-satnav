@@ -54,7 +54,7 @@ enum class Personality(
         ),
     ),
     DRIVING_INSTRUCTOR(
-        "Driving Instructor", "p232", "bm_george", "Mirror. Signal. Disappointment.", 1.0f, 0.95f,
+        "Driving Instructor", "p232", "bf_alice", "Mirror. Signal. Disappointment.", 1.0f, 0.95f,
         listOf("Okay.", "Right then.", "Hmm."),
         mapOf(
             Situation.JOURNEY_START to listOf("Mirrors, seatbelt, and please, for both our sakes, the handbrake."),
@@ -70,7 +70,7 @@ enum class Personality(
         ),
     ),
     HYPE_MAN(
-        "Hype Man", "p274", "bm_lewis", "Thinks you're a legend. Won't shut up about it.", 1.05f, 1.08f,
+        "Hype Man", "p274", "bm_fable", "Thinks you're a legend. Won't shut up about it.", 1.05f, 1.08f,
         listOf("Let's go!", "Oh my days!", "Yes!"),
         mapOf(
             Situation.JOURNEY_START to listOf("Engine on! Legend in the driver's seat! Let's have it!"),
@@ -101,7 +101,7 @@ enum class Personality(
         ),
     ),
     NERVOUS_PASSENGER(
-        "Nervous Passenger", "p236", "bf_emma", "Gripping the door handle since 2019.", 1.06f, 1.06f,
+        "Nervous Passenger", "p236", "bm_daniel", "Gripping the door handle since 2019.", 1.06f, 1.06f,
         listOf("Oh god.", "Okay, okay.", "Careful!"),
         mapOf(
             Situation.JOURNEY_START to listOf("Are we going? We're going. Okay. I'm fine. I'm totally fine."),
@@ -117,7 +117,7 @@ enum class Personality(
         ),
     ),
     FOOTBALL_COMMENTATOR(
-        "Football Commentator", "p256", "bm_lewis", "Every roundabout is a cup final.", 1.02f, 1.08f,
+        "Football Commentator", "p256", "bm_fable", "Every roundabout is a cup final.", 1.02f, 1.08f,
         listOf("And here we go!", "Oh, I say!", "Unbelievable!"),
         mapOf(
             Situation.JOURNEY_START to listOf("And they're off! A huge crowd here today. Well, it's just me."),
@@ -133,7 +133,7 @@ enum class Personality(
         ),
     ),
     MOODY_TEENAGER(
-        "Moody Teenager", "p270", "bm_lewis", "Embarrassed to be seen with you.", 1.0f, 0.97f,
+        "Moody Teenager", "p270", "bf_lily", "Embarrassed to be seen with you.", 1.0f, 0.97f,
         listOf("Ugh.", "Literally.", "Whatever."),
         mapOf(
             Situation.JOURNEY_START to listOf("Can you drop me round the corner? Don't let anyone see me."),

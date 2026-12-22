@@ -111,6 +111,10 @@ class SherpaVoice(
                                 voices = File(modelDir, "voices.bin").absolutePath,
                                 tokens = File(modelDir, "tokens.txt").absolutePath,
                                 dataDir = espeak,
+                                // British word list + espeak's British English ("en") for anything missing.
+                                lexicon = File(modelDir, "lexicon-gb-en.txt").takeIf { it.exists() }?.absolutePath ?: "",
+                                dictDir = File(modelDir, "dict").takeIf { it.isDirectory }?.absolutePath ?: "",
+                                lang = "en",
                             ),
                             numThreads = 2, debug = false, provider = "cpu",
                         )
@@ -186,7 +190,7 @@ class SherpaVoice(
 
     private fun clipFile(text: String): File? {
         val key = currentKey ?: return null
-        val digest = MessageDigest.getInstance("SHA-1").digest("$key|$text".toByteArray())
+        val digest = MessageDigest.getInstance("SHA-1").digest("kv1|$key|$text".toByteArray())
         val name = digest.joinToString("") { "%02x".format(it) }
         return File(context.cacheDir, "clips/$name.pcm")
     }

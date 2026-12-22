@@ -350,7 +350,8 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
 
         val heading = if (loc.hasBearing()) loc.bearing.toDouble() else null
         val speedMs = if (loc.hasSpeed()) loc.speed.toDouble() else 0.0
-        val mph = loc.speedMph()
+        // GPS is true speed; optionally bump it to match the car's dash, which reads high.
+        val mph = loc.speedMph()?.let { it * (1 + settings.value.speedoBoost / 100.0) }
         val accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 99.0
 
         // Heavy geometry work runs off the UI thread so taps stay responsive.
@@ -443,7 +444,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
             }
         }
 
-        if (speed > 20 && now - lastChatterCheckMs > 30_000L) {
+        if (speed > 8 && now - lastChatterCheckMs > 20_000L) {
             lastChatterCheckMs = now
             if (comedy.chatterDue(now, lastComedyMs, s.jokeFrequency)) joke(Situation.CHATTER, s, now)
         }

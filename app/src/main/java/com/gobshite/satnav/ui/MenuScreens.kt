@@ -375,6 +375,9 @@ fun SpeedScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) 
         SwitchRow("Over-limit warnings", "Spoken, and the speed turns red", settings.speedWarnings) { v -> onChange { it.copy(speedWarnings = v) } }
         SectionTitle("Warn when more than ${settings.toleranceMph} mph over")
         NeonSlider(settings.toleranceMph.toFloat(), 0f..10f, 9) { v -> onChange { it.copy(toleranceMph = v.roundToInt()) } }
+        SectionTitle(if (settings.speedoBoost == 0) "Speedo: true GPS speed" else "Speedo: GPS + ${settings.speedoBoost}% to match my car")
+        Note("Car speedos read a bit high by law, so the app can look 1–3 mph slower than your dash. Slide this up until they match.")
+        NeonSlider(settings.speedoBoost.toFloat(), 0f..10f, 9) { v -> onChange { it.copy(speedoBoost = v.roundToInt()) } }
         SwitchRow("Announce limit changes", "Says the new limit when it changes", settings.limitChangeAlerts) { v -> onChange { it.copy(limitChangeAlerts = v) } }
         SwitchRow("Speed camera alerts", "Fixed cameras from OpenStreetMap community data", settings.cameraAlerts) { v -> onChange { it.copy(cameraAlerts = v) } }
         SectionTitle("How limits are shown")
