@@ -293,6 +293,9 @@ fun VoiceScreen(
         }) { c -> onChooseMouthy(c) }
         Note("Accent voices are real people, so the accent's there but gentler than down the pub. They speak instantly. The three natural ones sound smoothest.")
 
+        SwitchRow("Listen for \"Mouthy\"", "Say \"Mouthy\" then: take me to…, report police here, pothole at my location, tell me a joke, shut up. Only while the app's open.", settings.wakeWord) { v ->
+            onChange { it.copy(wakeWord = v) }
+        }
         SwitchRow("Voice on", "Off mutes everything, including warnings", settings.voiceEnabled) { v ->
             onChange { it.copy(voiceEnabled = v) }
         }

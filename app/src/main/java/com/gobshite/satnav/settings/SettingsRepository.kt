@@ -26,6 +26,8 @@ data class AppSettings(
     val speedoBoost: Int = 0,
     /** Which of Mouthy's three blended voices: 0 gruff, 1 smooth, 2 rough. */
     val mouthyVoice: Int = 0,
+    /** Listen for "Mouthy" while the app is open. */
+    val wakeWord: Boolean = true,
     val speedWarnings: Boolean = true,
     val toleranceMph: Int = 2,
     val limitChangeAlerts: Boolean = true,
@@ -61,6 +63,7 @@ class SettingsRepository(private val context: Context) {
         val voiceStyle = stringPreferencesKey("voice_style")
         val speedoBoost = intPreferencesKey("speedo_boost")
         val mouthyVoice = intPreferencesKey("mouthy_voice")
+        val wakeWord = androidx.datastore.preferences.core.booleanPreferencesKey("wake_word")
         // v2 keys so everyone gets the livelier comedy defaults once.
         val comedyV2 = intPreferencesKey("comedy_v2")
     }
@@ -88,6 +91,7 @@ class SettingsRepository(private val context: Context) {
             voiceStyle = enumOr(p[Keys.voiceStyle], d.voiceStyle),
             speedoBoost = (p[Keys.speedoBoost] ?: 0).coerceIn(0, 10),
             mouthyVoice = (p[Keys.mouthyVoice] ?: 0).coerceIn(0, 2),
+            wakeWord = p[Keys.wakeWord] ?: true,
         ).let { if (p[Keys.comedyV2] == null || p[Keys.comedyV2]!! < 3) it.copy(darkness = d.darkness, comedyLevel = d.comedyLevel, jokeFrequency = d.jokeFrequency) else it }
             // There's only Mouthy now.
             .copy(personality = Personality.MOUTHY)
@@ -112,6 +116,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.voiceStyle] = newSettings.voiceStyle.name
             p[Keys.speedoBoost] = newSettings.speedoBoost
             p[Keys.mouthyVoice] = newSettings.mouthyVoice
+            p[Keys.wakeWord] = newSettings.wakeWord
             p[Keys.comedyV2] = 3
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +94,28 @@ private fun AppContent(vm: DriveViewModel) {
     val favourites by vm.favourites.collectAsStateWithLifecycle()
     val recents by vm.recents.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf(Screen.DRIVE) }
+    val micState by vm.micState.collectAsStateWithLifecycle()
+
+    // Talking to Mouthy: ask for the microphone once, then listen for "Mouthy" while the app is open.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val app = ctx.applicationContext as GobshiteApp
+    var micGranted by remember { mutableStateOf(app.voiceControl.hasMicPermission()) }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> micGranted = ok }
+    LaunchedEffect(Unit) { if (!micGranted) micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, micGranted, settings.wakeWord) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            when (e) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> if (micGranted && settings.wakeWord) app.voiceControl.startWakeWord()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> app.voiceControl.stopWakeWord()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        if (micGranted && settings.wakeWord && lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) app.voiceControl.startWakeWord()
+        else app.voiceControl.stopWakeWord()
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
 
     // Android 13+: the ongoing "navigating" notification needs permission. Navigation works either way.
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -128,6 +151,8 @@ private fun AppContent(vm: DriveViewModel) {
             onToggleFavourite = vm::toggleFavourite,
             onReport = vm::sendReport,
             onLongPress = vm::dropPin,
+            micState = micState,
+            onTalk = { if (micGranted) vm.talk() else micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
         )
         when (screen) {
             Screen.DRIVE -> Unit

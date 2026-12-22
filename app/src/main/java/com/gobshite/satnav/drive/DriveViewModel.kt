@@ -300,6 +300,8 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         return ZoneUi(lim, avg?.roundToInt(), over)
     }
     private var lastComedyMs = 0L
+    /** "Shut up, Mouthy": no jokes until this time. */
+    private var jokesMutedUntil = 0L
     private var lastChatterCheckMs = 0L
     private var journeyGreeted = false
     private var stoppedSinceMs: Long? = null
@@ -307,6 +309,8 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
     private var trafficJoked = false
 
     init {
+        app.voiceControl.onCommand = { text -> handleVoice(text) }
+        app.voiceControl.onNothing = { if (awaitingGo) awaitingGo = false else mouthySays("nothing") }
         app.navigation.onJoke = { situation -> joke(situation, settings.value, System.currentTimeMillis(), force = true) }
         viewModelScope.launch {
             settings.collect { s ->
@@ -471,6 +475,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         // Reactive jokes ("force") still respect a short minimum gap so we don't nag.
         val gap = if (force) 45_000L else s.jokeFrequency.minGapMs
         if (now - lastComedyMs < gap) return
+        if (now < jokesMutedUntil) return
         val parts = comedy.lineParts(situation, s.personality, s.comedyLevel, s.darkness) ?: return
         if (announcer.sayParts(parts, Priority.COMEDY, followUp = force)) lastComedyMs = now
     }
@@ -518,6 +523,83 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
         }, "offline-search").start()
     }
     fun deleteOfflineSearch() = app.offlineSearch.delete()
+
+    // ---- Talking to Mouthy ----
+
+    val micState get() = app.voiceControl.state
+    private var awaitingGo = false
+
+    private fun mouthySays(key: String) {
+        val sweary = settings.value.comedyLevel.rank >= com.gobshite.satnav.comedy.ComedyLevel.SWEARY.rank
+        announcer.say(com.gobshite.satnav.voice.VoiceCommands.reply(key, sweary), Priority.NAVIGATION)
+    }
+
+    /** Mic button on the map. */
+    fun talk() = app.voiceControl.listenForCommand()
+
+    fun handleVoice(text: String) {
+        val cmd = com.gobshite.satnav.voice.VoiceCommands.parse(text)
+        android.util.Log.i("MM-VOICE", "command $cmd from '$text'")
+        val wasAwaitingGo = awaitingGo
+        awaitingGo = false
+        when (cmd) {
+            is com.gobshite.satnav.voice.VoiceCommand.Report -> {
+                sendReport(cmd.kind)
+            }
+            is com.gobshite.satnav.voice.VoiceCommand.GoTo -> viewModelScope.launch {
+                val near = _state.value.location?.let { LatLon(it.latitude, it.longitude) }
+                val q = cmd.place
+                // Favourites and recents first ("take me to work", "take me home").
+                val mine = (favourites.value + recents.value).firstOrNull { it.name.contains(q, true) || q.contains(it.name, true) }
+                val found = mine ?: withContext(Dispatchers.IO) {
+                    runCatching { app.offlineSearch.search(q, near) }.getOrDefault(emptyList()).firstOrNull()
+                        ?: runCatching { kotlinx.coroutines.withTimeoutOrNull(8_000) { app.searchClient.search(q, near) }?.firstOrNull() }.getOrNull()
+                }
+                if (found == null) { mouthySays("noplace"); return@launch }
+                previewRoute(found)
+                // Wait for the route, then ask.
+                val ready = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+                    nav.first { it is NavState.Previewing && !it.loading }
+                } as? NavState.Previewing
+                val r = ready?.routes?.firstOrNull()
+                if (r == null) { announcer.say("Found ${found.name}, but I can't get a route there right now.", Priority.NAVIGATION); return@launch }
+                val mins = (r.durationS / 60).roundToInt().coerceAtLeast(1)
+                announcer.say("${found.name}${found.address.substringBefore(',').takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""}. $mins minutes. Say go, or tap Go.", Priority.NAVIGATION)
+                awaitingGo = true
+                // Listen for "go" once he's finished talking.
+                kotlinx.coroutines.delay(1500)
+                kotlinx.coroutines.withTimeoutOrNull(15_000) { while (app.voice.isSpeaking()) kotlinx.coroutines.delay(200) }
+                if (awaitingGo && nav.value is NavState.Previewing) app.voiceControl.listenForCommand(prompt = true)
+            }
+            com.gobshite.satnav.voice.VoiceCommand.Start ->
+                if (nav.value is NavState.Previewing) startNavigation() else if (!wasAwaitingGo) mouthySays("nonav")
+            com.gobshite.satnav.voice.VoiceCommand.Cancel -> {
+                if (nav.value is NavState.Idle) mouthySays("nonav") else { endNavigation(); mouthySays("cancel") }
+            }
+            com.gobshite.satnav.voice.VoiceCommand.Joke, com.gobshite.satnav.voice.VoiceCommand.Talk -> {
+                jokesMutedUntil = 0L
+                comedy.lineParts(Situation.CHATTER, settings.value.personality, settings.value.comedyLevel, settings.value.darkness)
+                    ?.let { announcer.sayParts(it, Priority.NAVIGATION, isJoke = true) }
+            }
+            com.gobshite.satnav.voice.VoiceCommand.ShutUp -> {
+                jokesMutedUntil = System.currentTimeMillis() + 30 * 60_000L
+                mouthySays("shutup")
+            }
+            com.gobshite.satnav.voice.VoiceCommand.WhereAmI -> {
+                val road = _state.value.roadName
+                announcer.say(if (road.isNullOrBlank()) "No idea. Somewhere in Britain. Probably." else "You're on $road.", Priority.NAVIGATION)
+            }
+            com.gobshite.satnav.voice.VoiceCommand.HowLong -> {
+                val p = (nav.value as? NavState.Navigating)?.progress
+                if (p == null) mouthySays("nonav") else {
+                    val mins = (p.remainingS / 60).roundToInt().coerceAtLeast(1)
+                    val miles = p.remainingM / 1609.34
+                    announcer.say("$mins minutes. ${"%.1f".format(miles)} miles. Stop asking.", Priority.NAVIGATION)
+                }
+            }
+            com.gobshite.satnav.voice.VoiceCommand.Unknown -> if (!wasAwaitingGo) mouthySays("unknown")
+        }
+    }
 
     /** Press-and-hold on the map: name the spot (offline if we can) and show routes to it. */
     fun dropPin(at: com.gobshite.satnav.roaddata.LatLon) {

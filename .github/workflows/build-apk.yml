@@ -29,11 +29,21 @@ jobs:
           curl -sSfL -o app/libs/sherpa-onnx-1.13.6.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.6/sherpa-onnx-1.13.6.aar
           ls -la app/libs
 
+      - name: Fetch the "Mouthy" wake-word model (sherpa-onnx keyword spotter, Apache 2.0)
+        run: |
+          curl -sSfL --retry 5 https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2 | tar xj
+          K=sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01
+          cp $K/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx app/src/main/assets/kws/encoder.int8.onnx
+          cp $K/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx app/src/main/assets/kws/decoder.int8.onnx
+          cp $K/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx app/src/main/assets/kws/joiner.int8.onnx
+          cp $K/tokens.txt app/src/main/assets/kws/tokens.txt
+          rm -rf $K && ls -la app/src/main/assets/kws
+
       - name: Build optimised APK
         # Maven Central sometimes rate-limits shared CI machines (HTTP 429), so retry.
         run: |
           for attempt in 1 2 3; do
-            gradle :app:assembleRelease --no-daemon && exit 0
+            gradle :app:testReleaseUnitTest :app:assembleRelease --no-daemon && exit 0
             echo "Build attempt $attempt failed; retrying in 60s"
             sleep 60
           done

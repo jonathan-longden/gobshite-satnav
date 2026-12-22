@@ -74,6 +74,8 @@ fun DriveScreen(
     onToggleFavourite: (Place) -> Unit,
     onReport: (com.gobshite.satnav.reports.ReportKind) -> Unit = {},
     onLongPress: (com.gobshite.satnav.roaddata.LatLon) -> Unit = {},
+    micState: com.gobshite.satnav.voice.MicState = com.gobshite.satnav.voice.MicState.OFF,
+    onTalk: () -> Unit = {},
 ) {
     var recentre by remember { mutableIntStateOf(0) }
 
@@ -157,6 +159,17 @@ fun DriveScreen(
                     }
                 } else Row(barMod, verticalAlignment = Alignment.CenterVertically) {
                     ReportChoice("Report", GColors.Amber, Modifier.width(110.dp)) { reporting = true }
+                    Spacer(Modifier.width(10.dp))
+                    val listening = micState == com.gobshite.satnav.voice.MicState.LISTENING || micState == com.gobshite.satnav.voice.MicState.THINKING
+                    ReportChoice(
+                        when (micState) {
+                            com.gobshite.satnav.voice.MicState.LISTENING -> "🎙 Listening…"
+                            com.gobshite.satnav.voice.MicState.THINKING -> "🎙 …"
+                            com.gobshite.satnav.voice.MicState.WAITING_FOR_WAKE -> "🎙 Say \"Mouthy\""
+                            else -> "🎙 Talk"
+                        },
+                        if (listening) GColors.Ok else GColors.Accent, Modifier.width(170.dp),
+                    ) { onTalk() }
                     Spacer(Modifier.weight(1f))
                     GhostIcon(Icons.Filled.LocationOn, "Re-centre map", GColors.Accent) { recentre++ }
                 }
