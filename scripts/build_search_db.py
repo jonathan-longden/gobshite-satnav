@@ -149,7 +149,7 @@ if codepoint:
     n = 0
     with zipfile.ZipFile(codepoint) as z:
         for member in z.namelist():
-            if not (member.lower().endswith(".csv") and "/data/" in member.lower()):
+            if not (member.lower().endswith(".csv") and "data/csv/" in member.lower()):
                 continue
             batch = []
             for r in csv.reader(io.TextIOWrapper(z.open(member), encoding="utf-8")):

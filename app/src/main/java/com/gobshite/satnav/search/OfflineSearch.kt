@@ -19,7 +19,7 @@ data class OfflineSearchStatus(val installed: Boolean, val progress: Float? = nu
 /**
  * Offline UK search: streets, towns, villages, places and postcodes in one SQLite file
  * (built monthly by the "Offline search data" GitHub workflow from OpenStreetMap and
- * OS Code-Point Open). About 80 MB to download, used whenever there's no signal.
+ * OS Code-Point Open). About 110 MB to download, used whenever there's no signal.
  */
 class OfflineSearch(private val context: Context) {
     private val file get() = File(context.filesDir, "search/uk-search.db")
