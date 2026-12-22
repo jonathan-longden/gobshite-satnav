@@ -318,7 +318,7 @@ class DriveViewModel(private val app: GobshiteApp) : ViewModel() {
             val natural = PiperCatalogue.info(PiperCatalogue.NATURAL_ID)
             kotlinx.coroutines.delay(1500)
             if (wifi && settings.value.voiceStyle != VoiceStyle.REGIONAL && !app.downloads.isInstalled(natural)) app.downloads.download(natural)
-            // Offline search (~110 MB), quietly in the background.
+            // Offline search (~120 MB), quietly in the background.
             kotlinx.coroutines.delay(5000)
             if (wifi && !app.offlineSearch.installed) downloadOfflineSearch()
         }

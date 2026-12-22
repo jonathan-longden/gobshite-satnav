@@ -400,7 +400,7 @@ fun MapSettingsScreen(
         Note("Map: OpenFreeMap (OpenStreetMap data). Speed cameras show as amber dots. Press and hold anywhere on the map to go there.")
         if (offline != null) {
             SectionTitle("Offline search")
-            Note("Every UK street, town, village, postcode and loads of places, on your phone, so search works with no signal. About 110 MB; downloads by itself on Wi-Fi.")
+            Note("Every UK street, town, village, postcode and loads of places, on your phone, so search works with no signal. About 120 MB to download (260 MB on your phone); downloads by itself on Wi-Fi.")
             Text(offline.progress?.let { "Downloading… ${(it * 100).toInt()}%" } ?: offline.message, fontSize = 16.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (offline.progress == null) NeonButton(if (offline.installed) "Update" else "Download", primary = !offline.installed) { onDownloadOffline() }
