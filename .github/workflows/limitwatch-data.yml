@@ -60,5 +60,6 @@ jobs:
               --target "${{ github.sha }}" --latest=false
           cd packs
           # Upload in batches; --clobber replaces last month's files.
-          ls c_*.bin | xargs -n 40 gh release upload limitwatch-data --clobber
-          gh release upload limitwatch-data index.json --clobber
+          ls c_*.bin g_*.bin | xargs -n 40 gh release upload limitwatch-data --clobber
+          # The index files go last, so the app never sees an index before its files are there.
+          gh release upload limitwatch-data index.json index2.json --clobber
