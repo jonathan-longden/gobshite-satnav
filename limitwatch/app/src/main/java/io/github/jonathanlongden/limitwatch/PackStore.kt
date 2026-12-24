@@ -41,8 +41,8 @@ class PackStore(context: Context) {
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status
 
-    private fun file(key: String) = File(dir, "c_$key.bin")
-    private val indexFile = File(dir, "index.json")
+    private fun file(key: String) = File(dir, "g_$key.bin")
+    private val indexFile = File(dir, "index2.json")
 
     private fun loadIndex(): JSONObject? {
         index?.let { return it }
@@ -55,7 +55,7 @@ class PackStore(context: Context) {
         val cells = idx?.optJSONObject("cells")
         var total = 0L
         cells?.keys()?.forEach { total += cells.optLong(it) }
-        val onPhone = dir.listFiles { f -> f.name.startsWith("c_") }.orEmpty()
+        val onPhone = dir.listFiles { f -> f.name.startsWith("g_") }.orEmpty()
         _status.value = Status(
             cellsOnPhone = onPhone.size,
             cellsTotal = cells?.length() ?: 0,
@@ -74,7 +74,7 @@ class PackStore(context: Context) {
         val stale = !indexFile.exists() || System.currentTimeMillis() - indexFile.lastModified() > 30L * 86_400_000
         if (stale || force) {
             runCatching {
-                http.newCall(Request.Builder().url("$BASE/index.json").build()).execute().use { r ->
+                http.newCall(Request.Builder().url("$BASE/index2.json").build()).execute().use { r ->
                     if (r.isSuccessful) {
                         val text = r.body!!.string()
                         val fresh = JSONObject(text)
@@ -83,7 +83,7 @@ class PackStore(context: Context) {
                         index = fresh
                         // New monthly data: old squares get replaced as you next pass through them.
                         if (oldBuilt != null && oldBuilt != fresh.optString("built")) {
-                            dir.listFiles { f -> f.name.startsWith("c_") }?.forEach { it.setLastModified(0) }
+                            dir.listFiles { f -> f.name.startsWith("g_") }?.forEach { it.setLastModified(0) }
                         }
                     }
                 }
@@ -111,9 +111,9 @@ class PackStore(context: Context) {
 
     private suspend fun download(key: String): Boolean = withContext(Dispatchers.IO) {
         runCatching {
-            http.newCall(Request.Builder().url("$BASE/c_$key.bin").build()).execute().use { r ->
+            http.newCall(Request.Builder().url("$BASE/g_$key.bin").build()).execute().use { r ->
                 if (!r.isSuccessful) return@use false
-                val tmp = File(dir, "c_$key.part")
+                val tmp = File(dir, "g_$key.part")
                 tmp.outputStream().use { out -> r.body!!.byteStream().copyTo(out) }
                 PackReader.readGzip(tmp.readBytes(), key) // check it decodes before keeping it
                 tmp.renameTo(file(key))
@@ -145,7 +145,7 @@ class PackStore(context: Context) {
     }
 
     suspend fun clear() = lock.withLock {
-        dir.listFiles { f -> f.name.startsWith("c_") }?.forEach { it.delete() }
+        dir.listFiles { f -> f.name.startsWith("g_") }?.forEach { it.delete() }
         refreshStatus(message = "Downloaded data removed.")
     }
 

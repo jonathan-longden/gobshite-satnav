@@ -71,7 +71,7 @@ class EngineTest {
         assertTrue(cell.roads.size > 20_000)
         val idx = RoadIndex().apply { add(cell) }
         // Put a GPS fix on the middle of 500 long, limited roads, heading along them.
-        val sample = cell.roads.filter { it.limitForward > 0 && it.size >= 2 && it.allows(true) && it.roadClass in setOf("primary", "secondary", "tertiary", "trunk") }
+        val sample = cell.roads.filter { it.limit(true) > 0 && it.size >= 2 && it.allows(true) && it.roadClass in setOf("primary", "secondary", "tertiary", "trunk") }
             .shuffled(java.util.Random(7)).take(500)
         var right = 0; var ahead = 0
         for (r in sample) {
@@ -79,7 +79,7 @@ class EngineTest {
             val la = (r.lat[i] + r.lat[i + 1]) * 0.5e-6; val lo = (r.lon[i] + r.lon[i + 1]) * 0.5e-6
             val b = Geo.bearing(r.lat[i] * 1e-6, r.lon[i] * 1e-6, r.lat[i + 1] * 1e-6, r.lon[i + 1] * 1e-6)
             val m = Matcher(idx).match(la, lo, b, 6.0) ?: continue
-            if (m.limit == r.limitForward) right++
+            if (m.limit == r.limit(true)) right++
             if (LookAhead(idx).ahead(m).followedM > 100) ahead++
         }
         println("matched the right limit on $right/${sample.size}; followed >100 m on $ahead")

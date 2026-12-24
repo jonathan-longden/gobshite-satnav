@@ -210,9 +210,10 @@ class DriveService : LifecycleService() {
             val a = if (m != null && pro) look.ahead(m) else null
             alerts.update(speedMph, m, a, pro)
             val known = m?.limit
-            // Residential streets with no recorded limit are nearly always 30 in the UK (20 for
-            // living streets). Shown greyed as "likely", never spoken or used for warnings.
-            val likelyLimit = if (known == 0) when (m?.road?.roadClass) { "residential" -> 30; "living_street" -> 20; else -> null } else null
+            // No recorded limit: show the likely one (gap fill, street lights, road type) greyed.
+            // Likely limits are never spoken or used for warnings.
+            val likelyLimit = if (known == 0) (m?.road?.likely(m.forward)?.takeIf { it > 0 }
+                ?: when (m?.road?.roadClass) { "residential" -> 30; "living_street" -> 20; else -> null }) else null
             val limit = likelyLimit ?: known
             state.value = DriveState(
                 running = true,

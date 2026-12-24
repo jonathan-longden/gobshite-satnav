@@ -17,6 +17,8 @@ class Road(
     val ref: String,
     val lat: IntArray,
     val lon: IntArray,
+    /** bit0/bit1: the forward/backward number is only a likely limit, not a recorded one. */
+    val guess: Int = 0,
 ) {
     val impliedForward get() = flags and 1 != 0
     val impliedBackward get() = flags and 2 != 0
@@ -26,7 +28,17 @@ class Road(
     val roadClass get() = ROAD_CLASSES.getOrElse(flags shr 4) { "other" }
     val size get() = lat.size
 
-    fun limit(forward: Boolean) = if (forward) limitForward else limitBackward
+    /** The recorded limit, or 0. Likely (guessed) limits are never returned here, so they can't trigger warnings. */
+    fun limit(forward: Boolean): Int {
+        val g = if (forward) guess and 1 else guess and 2
+        return if (g != 0) 0 else if (forward) limitForward else limitBackward
+    }
+
+    /** A likely limit for a road with nothing recorded (greyed on screen), or 0. */
+    fun likely(forward: Boolean): Int {
+        val g = if (forward) guess and 1 else guess and 2
+        return if (g == 0) 0 else if (forward) limitForward else limitBackward
+    }
     fun implied(forward: Boolean) = if (forward) impliedForward else impliedBackward
 
     /** Can a car drive along this road in the given direction? */
@@ -83,7 +95,7 @@ object PackReader {
         require(data.size >= 4 && data[0] == 'L'.code.toByte() && data[1] == 'W'.code.toByte() && data[2] == '1'.code.toByte()) { "Not a Limit Watch pack" }
         r.pos = 3
         val version = r.u8()
-        require(version == 1) { "Unsupported pack version $version" }
+        require(version == 1 || version == 2) { "Unsupported pack version $version" }
         val strings = Array(r.varint().toInt()) { r.utf8(r.varint().toInt()) }
         fun str(i: Long) = if (i == 0L) "" else strings[(i - 1).toInt()]
         val n = r.varint().toInt()
@@ -91,6 +103,7 @@ object PackReader {
         repeat(n) {
             val id = r.varint()
             val lf = r.u8(); val lb = r.u8(); val flags = r.u8()
+            val guess = if (version >= 2) r.u8() else 0
             val name = str(r.varint()); val ref = str(r.varint())
             val pts = r.varint().toInt()
             val lat = IntArray(pts); val lon = IntArray(pts)
@@ -99,7 +112,7 @@ object PackReader {
                 a += r.zig(); b += r.zig()
                 lat[i] = a; lon[i] = b
             }
-            roads += Road(id, lf, lb, flags, name, ref, lat, lon)
+            roads += Road(id, lf, lb, flags, name, ref, lat, lon, guess)
         }
         val cams = ArrayList<Camera>()
         repeat(r.varint().toInt()) {
