@@ -94,8 +94,8 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Bg) { Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                     when (screen) {
                         "notice" -> Notice { app.settings.acceptedNotice = true; screen = "drive" }
-                        "settings" -> SettingsScreen(app, this, onBack = { screen = "drive" })
-                        else -> DriveScreen(app, onStart = ::startDriving, onStop = { DriveService.stop(this) }, onSettings = { screen = "settings" })
+                        "settings" -> SettingsScreen(app, this@MainActivity, onBack = { screen = "drive" })
+                        else -> DriveScreen(app, onStart = ::startDriving, onStop = { DriveService.stop(this@MainActivity) }, onSettings = { screen = "settings" })
                     }
                 } }
             }
