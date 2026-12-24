@@ -15,10 +15,10 @@ object SignLogic {
 
     /** "30", "3O", "30." → 30. Anything that isn't a UK limit → null. */
     fun parse(text: String): Int? {
-        val t = text.trim().uppercase().replace('O', '0').replace('D', '0').replace('I', '1').replace('L', '1')
-            .filter { it.isDigit() }
-        if (t.length != 2 || text.trim().length > 3) return null
-        return t.toIntOrNull()?.takeIf { it in LIMITS }
+        val t = text.trim().trimEnd('.', ',').uppercase()
+            .replace('O', '0').replace('D', '0').replace('I', '1').replace('L', '1')
+        if (t.length != 2 || !t.all { it.isDigit() }) return null
+        return t.toInt().takeIf { it in LIMITS }
     }
 
     /** Is this ARGB pixel the red of a sign ring (also allowing for dull light and dusk)? */
