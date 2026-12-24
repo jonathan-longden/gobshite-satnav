@@ -1,6 +1,11 @@
 package io.github.jonathanlongden.limitwatch
 
 import android.Manifest
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -78,18 +83,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        if (savedInstanceState == null) holdStartupScreen()
         // Test hook for the build's emulator check: read the sign pictures that ship with the app.
         if (intent?.getBooleanExtra("lw_sign_selftest", false) == true) SignSelfTest.run(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Neon, onPrimary = Bg, background = Bg, surface = Panel, secondaryContainer = Panel, onSecondaryContainer = Neon, outline = Neon)) {
                 var screen by remember { mutableStateOf(if (app.settings.acceptedNotice) "drive" else "notice") }
-                Surface(Modifier.fillMaxSize(), color = Bg) {
+                // Keep everything clear of the status bar, the phone's back/home buttons and any camera notch.
+                Surface(Modifier.fillMaxSize(), color = Bg) { Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                     when (screen) {
                         "notice" -> Notice { app.settings.acceptedNotice = true; screen = "drive" }
                         "settings" -> SettingsScreen(app, this, onBack = { screen = "drive" })
                         else -> DriveScreen(app, onStart = ::startDriving, onStop = { DriveService.stop(this) }, onSettings = { screen = "settings" })
                     }
-                }
+                } }
             }
         }
         lifecycleScope.launch {
@@ -98,6 +106,20 @@ class MainActivity : ComponentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
+    }
+
+    /** Keep the startup screen (app icon + "Wilbous Apps") up for a moment so people can read it. */
+    private fun holdStartupScreen(ms: Long = 1600) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val until = android.os.SystemClock.uptimeMillis() + ms
+        val content = findViewById<android.view.View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (android.os.SystemClock.uptimeMillis() < until) return false
+                content.viewTreeObserver.removeOnPreDrawListener(this); return true
+            }
+        })
+        content.postDelayed({ content.invalidate() }, ms + 50)
     }
 
     private fun startDriving() {
@@ -135,8 +157,8 @@ private fun DriveScreen(app: LimitWatchApp, onStart: () -> Unit, onStop: () -> U
     val shop by app.shop.state.collectAsStateWithLifecycle()
     BoxWithConstraints(Modifier.fillMaxSize().background(if (s.over) Danger.copy(alpha = 0.18f) else Bg).padding(16.dp)) {
         val landscape = maxWidth > maxHeight
-        val signSize = if (landscape) (maxHeight * 0.4f) else minOf(maxWidth * 0.32f, maxHeight * 0.16f)
-        val gaugeSize = if (landscape) maxHeight * 0.62f else minOf(maxWidth * 0.74f, maxHeight * 0.38f)
+        val signSize = if (landscape) minOf(maxHeight * 0.42f, maxWidth * 0.2f) else minOf(maxWidth * 0.36f, maxHeight * 0.17f)
+        val gaugeSize = if (landscape) minOf(maxHeight * 0.78f, maxWidth * 0.42f) else minOf(maxWidth * 0.9f, maxHeight * 0.44f)
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("LIMIT WATCH", color = Neon, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
