@@ -45,8 +45,8 @@ timeout 60 adb exec-out screencap -p > smoke/3-end.png
 echo "--- text on screen"; grep -oE 'text="[^"]+"' smoke/ui.xml | sort -u
 # The drive must actually show a speed limit: no data means no limits and no camera warnings.
 if [ -n "$ROUTE" ] && [ -s "$ROUTE" ]; then
-  grep -q 'Downloading speed limits' smoke/ui.xml && { echo "NO SPEED LIMIT DATA: still downloading at the end of the drive"; exit 1; }
-  grep -qE 'text="(20|30|40|50|60|70)"' smoke/ui.xml || { echo "NO SPEED LIMIT SHOWN at the end of the drive"; exit 1; }
+  grep -q 'Downloading speed limits' smoke/ui.xml && { timeout 60 adb logcat -d > smoke/logcat.txt; echo "NO SPEED LIMIT DATA: still downloading at the end of the drive"; exit 1; }
+  grep -qE 'text="(20|30|40|50|60|70)"' smoke/ui.xml || { timeout 60 adb logcat -d > smoke/logcat.txt; echo "NO SPEED LIMIT SHOWN at the end of the drive"; exit 1; }
 fi
 tap "⚙" && sleep 3 && timeout 60 adb exec-out screencap -p > smoke/4-settings.png
 timeout 60 adb logcat -d > smoke/logcat.txt
