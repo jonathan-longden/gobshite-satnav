@@ -45,4 +45,13 @@ tap "⚙" && sleep 3 && timeout 60 adb exec-out screencap -p > smoke/4-settings.
 timeout 60 adb logcat -d > smoke/logcat.txt
 if grep -A25 "FATAL EXCEPTION" smoke/logcat.txt | grep -q "$APP"; then echo "CRASHED"; grep -A25 "FATAL EXCEPTION" smoke/logcat.txt; exit 1; fi
 adb shell pidof $APP >/dev/null || { echo "not running"; exit 1; }
+# Camera sign reading: read the test pictures that ship with the app.
+adb logcat -c
+adb shell am force-stop $APP
+adb shell am start -n $APP/.MainActivity --ez lw_sign_selftest true >/dev/null
+for _ in $(seq 1 30); do sleep 2; adb logcat -d -s LW_SIGN_TEST:I | grep -q " done" && break; done
+adb logcat -d -s LW_SIGN_TEST:I LimitWatchSign:* | tee smoke/sign-test.txt
+grep -q "a_sign30_near.jpg -> 30" smoke/sign-test.txt || { echo "SIGN TEST FAILED: near 30 not read"; exit 1; }
+grep -q "d_bus30_noring.jpg -> none" smoke/sign-test.txt || { echo "SIGN TEST FAILED: read a 30 with no red ring"; exit 1; }
+echo "SIGN TEST PASSED"
 echo "SMOKE TEST PASSED"

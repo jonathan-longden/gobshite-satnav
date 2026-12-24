@@ -72,8 +72,14 @@ class MainActivity : ComponentActivity() {
         if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) DriveService.start(this)
     }
 
+    private var cameraResult: ((Boolean) -> Unit)? = null
+    private val askCameraLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> cameraResult?.invoke(ok); cameraResult = null }
+    fun askCamera(done: (Boolean) -> Unit) { cameraResult = done; askCameraLauncher.launch(Manifest.permission.CAMERA) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Test hook for the build's emulator check: read the sign pictures that ship with the app.
+        if (intent?.getBooleanExtra("lw_sign_selftest", false) == true) SignSelfTest.run(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Neon, onPrimary = Bg, background = Bg, surface = Panel, secondaryContainer = Panel, onSecondaryContainer = Neon, outline = Neon)) {
                 var screen by remember { mutableStateOf(if (app.settings.acceptedNotice) "drive" else "notice") }
@@ -222,7 +228,7 @@ private fun LimitBlock(s: DriveState, size: Dp, pro: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.likely) Box(Modifier.size(size).graphicsLayer { alpha = 0.55f }) { LimitSign(s.limit, false, size) } else LimitSign(s.limit, s.limitNational, size)
-                Text(if (s.likely) "LIKELY" else "NOW", color = Dim, fontSize = 13.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(if (s.likely) "LIKELY" else if (s.fromSign) "FROM SIGN" else "NOW", color = Dim, fontSize = 13.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 6.dp))
             }
             if (pro && s.running) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.nextLimit != null && s.nextDistanceM != null) {
@@ -278,6 +284,7 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
     var beeps by remember { mutableStateOf(st.beeps) }
     var cams by remember { mutableStateOf(st.cameras) }
     var screen by remember { mutableStateOf(st.keepScreenOn) }
+    var signCam by remember { mutableStateOf(st.signCamera) }
     var tol by remember { mutableIntStateOf(st.tolerance) }
     var boost by remember { mutableIntStateOf(st.speedoBoost) }
 
@@ -288,7 +295,7 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
         if (!shop.pro) Card(Modifier.fillMaxWidth().padding(vertical = 14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Limit Watch Pro", color = Neon, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Next limit ahead with distance • spoken warnings • speed cameras • keeps working with the screen off. One payment, yours to keep.", color = Cream, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
+                Text("Next limit ahead with distance • spoken warnings • speed cameras • reads speed signs with the camera • keeps working with the screen off. One payment, yours to keep.", color = Cream, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
                 if (shop.price != null) Button(onClick = { app.shop.buy(activity) }, colors = ButtonDefaults.buttonColors(containerColor = Neon, contentColor = Color.Black)) { Text("Unlock for ${shop.price}", fontWeight = FontWeight.Bold) }
                 Text("Restore purchase", color = Dim, modifier = Modifier.clickable { app.shop.restore() }.padding(top = 10.dp))
             }
@@ -299,6 +306,14 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
         Toggle("Spoken warnings", voice) { voice = it; st.voice = it }
         Toggle("Beeps", beeps) { beeps = it; st.beeps = it }
         Toggle("Speed cameras", cams) { cams = it; st.cameras = it }
+        if (shop.pro) {
+            Toggle("Read speed signs with the camera", signCam) { on ->
+                if (on && ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    (activity as? MainActivity)?.askCamera { ok -> signCam = ok; st.signCamera = ok }
+                } else { signCam = on; st.signCamera = on }
+            }
+            Text("Put the phone in a windscreen holder facing the road. Signs are read on the phone and never saved or sent. Catches roadworks and new limits the map doesn't know yet. Takes effect next time you press Start.", color = Dim, fontSize = 13.sp)
+        }
         Toggle("Keep screen on while driving", screen) { screen = it; st.keepScreenOn = it }
         Text("Warn me when I'm over the limit by (mph)", color = Cream, fontSize = 16.sp, modifier = Modifier.padding(top = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -326,7 +341,7 @@ private fun SettingsScreen(app: LimitWatchApp, activity: ComponentActivity, onBa
         (progress ?: data.message)?.let { Text(it, color = Lime, modifier = Modifier.padding(top = 6.dp)) }
 
         Section("About")
-        Text("Speed limits and camera locations © OpenStreetMap contributors, available under the Open Database Licence. Limits can be missing or wrong, and temporary limits aren't included. Always obey road signs.", color = Dim, fontSize = 14.sp)
+        Text("Speed limits and camera locations © OpenStreetMap contributors, available under the Open Database Licence. Limits can be missing or wrong, and temporary limits aren't in the map (the camera can catch them). Always obey road signs.", color = Dim, fontSize = 14.sp)
         Text("Privacy policy", color = Neon, modifier = Modifier.padding(top = 10.dp).clickable {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://jonathan-longden.github.io/family-bets/limit-watch/privacy.html")))
         })

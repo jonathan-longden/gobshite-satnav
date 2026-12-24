@@ -51,6 +51,9 @@ data class DriveState(
     val over: Boolean = false,
     /** Limit isn't recorded on the map, so this is the usual limit for this kind of road. */
     val likely: Boolean = false,
+    /** The limit came from a sign the camera just read. */
+    val fromSign: Boolean = false,
+    val signCamera: Boolean = false,
     val status: String = "Press Start to begin",
 )
 
@@ -92,9 +95,9 @@ class Alerts(private val settings: Settings, private val announcer: Announcer) {
 
     fun reset() { lastLimit = -1; warnedNext = null; warnedCamera = false; overCount = 0 }
 
-    fun update(speedMph: Double, m: Match?, a: Ahead?, pro: Boolean) {
+    /** [limit] is the limit we trust right now: a sign just read, else the recorded one (never a guess). */
+    fun update(speedMph: Double, m: Match?, a: Ahead?, pro: Boolean, limit: Int = m?.limit ?: 0) {
         val speedMs = speedMph / 2.2369363
-        val limit = m?.limit ?: 0
 
         // Over the limit: beeps for everyone, a spoken reminder for Pro.
         val over = limit > 0 && speedMph > limit + settings.tolerance + 0.5
@@ -145,6 +148,25 @@ class DriveService : LifecycleService() {
     private lateinit var announcer: Announcer
     private var callback: LocationCallback? = null
     private var lastFixAt = 0L
+    private var signs: SignReader? = null
+    private var lastMatch: Match? = null
+    /** The last sign read: its limit, the road it was on, that road's recorded limit then, and when. */
+    private data class SignSeen(val limit: Int, val roadKey: String, val recordedThen: Int, val at: Long)
+    private var sign: SignSeen? = null
+
+    private fun roadKey(m: Match?) = m?.road?.let { it.ref.ifEmpty { it.name }.ifEmpty { "way${it.id}" } }.orEmpty()
+
+    private fun cameraAllowed() = app.settings.signCamera && app.shop.state.value.pro &&
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    private fun startSigns() {
+        if (signs != null || !cameraAllowed()) return
+        signs = SignReader(this) { v ->
+            val m = lastMatch
+            sign = SignSeen(v, roadKey(m), m?.limit ?: 0, System.currentTimeMillis())
+            android.util.Log.i(SignReader.TAG, "sign read: $v")
+        }.also { it.start(this) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -160,6 +182,7 @@ class DriveService : LifecycleService() {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         startForegroundNow()
         startLocation()
+        startSigns()
         state.value = state.value.copy(running = true, status = "Getting GPS…")
         return START_NOT_STICKY
     }
@@ -177,7 +200,9 @@ class DriveService : LifecycleService() {
             .addAction(0, "Stop", stop)
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(1, n)
+        var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        if (Build.VERSION.SDK_INT >= 30 && cameraAllowed()) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, type) else startForeground(1, n)
     }
 
     @SuppressLint("MissingPermission")
@@ -208,8 +233,17 @@ class DriveService : LifecycleService() {
             val m = matcher.match(lat, lon, bearing, acc)
             val pro = app.shop.state.value.pro
             val a = if (m != null && pro) look.ahead(m) else null
-            alerts.update(speedMph, m, a, pro)
-            val known = m?.limit
+            lastMatch = m
+            val now = System.currentTimeMillis()
+            // A sign the camera read holds while we're on the same road, the map's own limit for it
+            // hasn't changed (e.g. leaving a village), and for at most 15 minutes.
+            // A sign read just as you turned in belongs to the road you've turned on to.
+            sign?.let { sg -> if (m != null && roadKey(m) != sg.roadKey && now - sg.at < 8_000) sign = sg.copy(roadKey = roadKey(m), recordedThen = m.limit) }
+            val held = sign?.takeIf { m != null && now - it.at < 15 * 60_000 && roadKey(m) == it.roadKey && m.limit == it.recordedThen }
+            if (held == null && sign != null && m != null) sign = null
+            val trusted = held?.limit ?: (m?.limit ?: 0)
+            alerts.update(speedMph, m, a, pro, trusted)
+            val known = if (held != null) held.limit else m?.limit
             // No recorded limit: show the likely one (gap fill, street lights, road type) greyed.
             // Likely limits are never spoken or used for warnings.
             val likelyLimit = if (known == 0) (m?.road?.likely(m.forward)?.takeIf { it > 0 }
@@ -218,10 +252,12 @@ class DriveService : LifecycleService() {
             state.value = DriveState(
                 running = true,
                 likely = likelyLimit != null,
+                fromSign = held != null,
+                signCamera = signs != null,
                 speedMph = kotlin.math.round(speedMph).toInt(),
                 gpsOk = acc < 40,
                 limit = limit,
-                limitNational = m?.let { it.implied && it.limit >= 60 && it.road.roadClass != "motorway" } ?: false,
+                limitNational = held == null && (m?.let { it.implied && it.limit >= 60 && it.road.roadClass != "motorway" } ?: false),
                 road = m?.road?.label.orEmpty(),
                 nextLimit = a?.nextLimit,
                 nextNational = a?.nextLimitImplied == true && (a.nextLimit ?: 0) >= 60,
@@ -243,6 +279,7 @@ class DriveService : LifecycleService() {
     override fun onDestroy() {
         callback?.let { LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(it) }
         callback = null
+        signs?.stop(); signs = null; sign = null; lastMatch = null
         announcer.shutdown()
         alerts.reset(); matcher.reset()
         state.value = DriveState(running = false)

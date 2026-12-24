@@ -118,6 +118,8 @@ class Settings(context: Context) {
     var tolerance: Int get() = p.getInt("tolerance", 2); set(v) = p.edit().putInt("tolerance", v).apply()
     /** Car speedos read high by law; add this % so the app matches the dashboard. */
     var speedoBoost: Int get() = p.getInt("speedo", 0); set(v) = p.edit().putInt("speedo", v).apply()
+    /** Pro: read speed limit signs through the rear camera (phone in a windscreen holder). */
+    var signCamera: Boolean get() = p.getBoolean("signcam", false); set(v) = p.edit().putBoolean("signcam", v).apply()
     var keepScreenOn: Boolean get() = p.getBoolean("screen", true); set(v) = p.edit().putBoolean("screen", v).apply()
     var acceptedNotice: Boolean get() = p.getBoolean("notice", false); set(v) = p.edit().putBoolean("notice", v).apply()
 }
