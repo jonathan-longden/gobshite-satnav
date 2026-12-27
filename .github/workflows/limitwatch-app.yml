@@ -52,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view limitwatch-test >/dev/null 2>&1 || gh release create limitwatch-test --title "Limit Watch test build" --notes "Test build for installing on a phone. Not the Play Store version." --target "${{ github.sha }}" --latest=false --prerelease
-          gh release upload limitwatch-test ../out/LimitWatch.apk --clobber
+          gh release upload limitwatch-test ../out/LimitWatch.apk ../out/LimitWatch-unsigned.aab --clobber
 
       - name: Let the emulator use hardware acceleration
         working-directory: .
