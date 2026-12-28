@@ -79,6 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd smoke 2>/dev/null || exit 0
+          [ -f demo.mp4 ] && cp demo.mp4 screen-demo.mp4
           for f in 1-notice.png 1b-before-start.png 1c-after-start.png 2-driving-30.png 2-driving-60.png 3-end.png 4-settings.png; do [ -f "$f" ] && cp "$f" "screen-$f"; done
           grep -E "AndroidRuntime|LimitWatch|DriveService|ForegroundService" logcat.txt 2>/dev/null | tail -80 > screen-log.txt || true
           ls screen-* >/dev/null 2>&1 && gh release upload limitwatch-test screen-* --clobber || true

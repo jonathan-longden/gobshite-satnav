@@ -23,7 +23,11 @@ shot() { timeout 30 adb exec-out screencap -p > "smoke/frames/$(printf %03d $1).
 adb shell am start -n $APP/.MainActivity >/dev/null; sleep 6
 timeout 60 adb exec-out screencap -p > smoke/1-notice.png
 tap "I understand" || exit 1
-sleep 3; timeout 60 adb exec-out screencap -p > smoke/1b-before-start.png; tap "START" || exit 1
+sleep 3; timeout 60 adb exec-out screencap -p > smoke/1b-before-start.png
+# Demo video for Google's foreground-service review: Start, driving, home screen, notification.
+adb shell screenrecord --time-limit 110 --bit-rate 4000000 /sdcard/demo.mp4 >/dev/null 2>&1 &
+REC=$!; sleep 2
+tap "START" || exit 1
 sleep 4; timeout 60 adb exec-out screencap -p > smoke/1c-after-start.png
 echo "service after START: $(adb shell dumpsys activity services $APP | grep -c DriveService)"
 n=0
@@ -39,6 +43,7 @@ if [ -n "$ROUTE" ] && [ -s "$ROUTE" ]; then
   done 3< <(grep -v '^#' "$ROUTE"; grep -v '^#' "$ROUTE" | tac)
 fi
 echo "service after going home: $(adb shell dumpsys activity services $APP | grep -c DriveService)"
+wait $REC 2>/dev/null; sleep 2; timeout 120 adb pull /sdcard/demo.mp4 smoke/demo.mp4 >/dev/null 2>&1 && echo "demo video: $(stat -c %s smoke/demo.mp4) bytes"
 adb shell am start -n $APP/.MainActivity >/dev/null; sleep 4
 timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 20 adb pull /sdcard/ui.xml smoke/ui.xml >/dev/null 2>&1
 timeout 60 adb exec-out screencap -p > smoke/3-end.png
